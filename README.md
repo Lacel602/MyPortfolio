@@ -10,7 +10,7 @@ pnpm build
 pnpm preview
 ```
 
-The default route loads the Lab with a static render in public/campus.jpg. The /world route loads React Three Fiber and Drei on demand. Both modes use the same cards and content. Reduced motion skips the scene unless explicitly enabled. The village directory also works without WebGL.
+The home profile loads a Three.js lake cover on demand. The panorama in `public/home/lake.webp` doubles as a static fallback. Keep the shoreline two thirds of the way down when replacing it. The lighting follows Hanoi time (UTC+7), with dawn from 05:00 to 07:30 and dusk from 16:30 to 19:00. Animation pauses offscreen and with reduced motion. The separate /world route loads React Three Fiber and Drei on demand. Reduced motion skips the interactive scene unless explicitly enabled. The village directory also works without WebGL.
 
 ## Git and Vercel
 
@@ -49,7 +49,7 @@ Create a JSON file for each project in content/projects/ and each study in conte
 }
 ```
 
-Home shows up to six featured projects and six featured studies in ascending order. Set `featured` to true and adjust `order` to choose the items. When no entries are featured, Home uses the first six. The /projects page sorts by the end of the work period, newest first. Set `period` to a pair of months like `["2025-12", "2026-04"]` to include the project in both year filters. If only `year` is known, the project sorts at the end of that year. Set `studio`, `platform` and `gameGenre` for the studio credit and filters. The separate genre field is the longer description on the project page.
+Home shows up to three featured projects and three featured studies in ascending order. Set `featured` to true and adjust `order` to choose the items. When no entries are featured, Home uses the first three. The three initial projects have illustrated home thumbnails under `public/home/`. Adding a cover to `assets/projects/<slug>/` takes precedence. The /projects page sorts by the end of the work period, newest first. Set `period` to a pair of months like `["2025-12", "2026-04"]` to include the project in both year filters. If only `year` is known, the project sorts at the end of that year. Set `studio`, `platform` and `gameGenre` for the studio credit and filters. The separate genre field is the longer description on the project page.
 
 The /case-studies page lists all studies with topic filters. Set project to a project slug or an array of slugs for shared work. Use domain gameplay, optimization, rendering, physics or liveops for the corresponding village building. Add problem, constraints, diagnosis, tradeoffs, solution, implementation, code, validation and lessons as plain text. Only include public illustrative or approved code. Detail URLs are /projects/working-title and /case-studies/study-slug.
 
@@ -65,6 +65,6 @@ Each project in content/projects/ gets its own page at /projects/slug, with tabs
 
 Use paths relative to the repository root beginning with assets/. Use web-optimized WebP, AVIF, JPEG, PNG or GIF. Each media entry has path and alt. For video add kind "video", an MP4 or WebM path and a captions path to an English VTT file. Use an image cover for cards. Missing covers get a geometric fallback. Referenced files are copied by vite.config.mjs during build.
 
-To replace a building, add a self-contained GLB or embedded glTF to assets/world/ named studio, optimization, rendering, physics, liveops or contact with the corresponding extension. Use Y up, centered ground pivot, entrance toward +Z, footprint about 4 × 3.4 units and height below 4.5. The procedural buildings are the default; a custom model replaces the procedural house but keeps its walk-in camera move. Reserve assets/world/textures/ for future environment work. Refresh public/campus.jpg manually when replacing the scene.
+To replace a building, add a self-contained GLB or embedded glTF to assets/world/ named studio, optimization, rendering, physics, liveops or contact with the corresponding extension. Use Y up, centered ground pivot, entrance toward +Z, footprint about 4 × 3.4 units and height below 4.5. The procedural buildings are the default; a custom model replaces the procedural house but keeps its walk-in camera move. Reserve assets/world/textures/ for future environment work.
 
 Deploy dist/ to the root of a static host. public/_redirects supplies the SPA rewrite for Netlify. On other hosts configure a fallback to /index.html for unknown paths while serving existing files directly. Test a project and study URL by opening each in a fresh tab. Rebuild after editing records or assets.

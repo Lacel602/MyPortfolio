@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -12,6 +12,7 @@ import {
 } from "react-router-dom";
 import {
   cases,
+  asset,
   copy,
   domains,
   profile,
@@ -22,13 +23,16 @@ import {
   type Entry,
 } from "./content";
 import {
-  About,
+  Bio,
   Cards,
   Contact,
   emptyCases,
   emptyProjects,
+  Experience,
   Icon,
+  Media,
   Missing,
+  routeFor,
 } from "./shared";
 import Detail from "./Detail";
 import World from "./World";
@@ -319,7 +323,163 @@ function Collection({ kind }: { kind: "projects" | "case-studies" }) {
 
 function featured(entries: Entry[]) {
   const selected = entries.filter((entry) => entry.featured);
-  return (selected.length ? selected : entries).slice(0, 6);
+  return (selected.length ? selected : entries).slice(0, 3);
+}
+
+function Profile() {
+  const cover = useRef<HTMLDivElement>(null);
+  const cv = asset(profile.cv);
+  useEffect(() => {
+    const element = cover.current!;
+    const image = element.querySelector("img")!;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    Promise.all([import("./lake"), image.decode()])
+      .then(([{ mountLake }]) => {
+        if (!disposed) stop = mountLake(element, image);
+      })
+      .catch(() => {
+        // The panorama remains visible if WebGL or its bundle is unavailable.
+      });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, []);
+  return (
+    <section className="profile">
+      <div className="lake" ref={cover} aria-hidden="true">
+        <img src="/home/lake.webp" alt="" fetchPriority="high" />
+      </div>
+      <Link className="button explore" to="/world" state={{ from: "/" }}>
+        <Icon name="gameplay" size={24} /> Explore World
+        <span>3D</span>
+      </Link>
+      <img className="avatar" src="/home/slime.webp" alt="" />
+      <div className="identity">
+        <h1>{profile.fullName}</h1>
+        <p>
+          {profile.name} · {profile.headline} <span>{profile.location}</span>
+        </p>
+      </div>
+      <div className="profile-actions">
+        <Link className="button primary" to="/#contact">
+          <Icon name="mail" /> Contact
+        </Link>
+        {cv && (
+          <a className="button secondary" href={cv} download>
+            <Icon name="download" /> Download CV
+          </a>
+        )}
+      </div>
+    </section>
+  );
+}
+
+const homeTabs = [
+  ["projects", "Projects"],
+  ["case-studies", "Case Studies"],
+  ["experience", "Experience"],
+  ["about", "About"],
+];
+function HomeNav() {
+  const [active, setActive] = useState("projects");
+  useEffect(() => {
+    const targets = homeTabs.map(([id]) => document.getElementById(id)!);
+    const update = () => {
+      let current = targets[0];
+      for (const target of targets) {
+        if (target.getBoundingClientRect().top <= 110) current = target;
+      }
+      if (
+        window.scrollY + window.innerHeight >=
+        document.documentElement.scrollHeight - 1
+      )
+        current = targets[targets.length - 1];
+      setActive(current.id);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return (
+    <nav className="profile-nav project-tabs" aria-label="Main navigation">
+      {homeTabs.map(([id, label]) => (
+        <Link
+          key={id}
+          to={"/#" + id}
+          aria-current={active === id ? "location" : undefined}
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+const illustrations: Record<string, string> = {
+  "kawaii-tower": "/home/kawaii-tower.webp",
+  "hyper-ragdoll": "/home/hyper-ragdoll.webp",
+  "bike-skate-obby": "/home/bike-skate-obby.webp",
+};
+
+function Highlights({ kind }: { kind: "projects" | "case-studies" }) {
+  const study = kind === "case-studies";
+  const entries = study ? cases : projects;
+  return (
+    <section className="home-section" id={kind}>
+      <div className="section-title">
+        <h2>{study ? "Case studies" : "Featured projects"}</h2>
+        {!!entries.length && (
+          <Link className="text-link" to={"/" + kind}>
+            All {entries.length} {study ? "studies" : "projects"} ↗
+          </Link>
+        )}
+      </div>
+      {!entries.length && (
+        <p className="empty">{study ? emptyCases : emptyProjects}</p>
+      )}
+      <div className={study ? "study-list" : "featured-grid"}>
+        {featured(entries).map((entry) => (
+          <Link
+            className="record highlight"
+            key={entry.slug}
+            to={routeFor(kind, entry.slug)}
+          >
+            {study ? (
+              <span className="category-icon">
+                <Icon name={entry.domain ?? "gameplay"} size={25} />
+              </span>
+            ) : entry.cover?.kind !== "video" && asset(entry.cover?.path) ? (
+              <Media item={entry.cover} eager fallback />
+            ) : illustrations[entry.slug] ? (
+              <img
+                src={illustrations[entry.slug]}
+                alt={entry.title + " concept art"}
+              />
+            ) : (
+              <div className="placeholder">
+                <Icon name={entry.gameGenre ?? "gameplay"} size={48} />
+              </div>
+            )}
+            <h3>
+              {entry.status === "draft" && "Draft · "}
+              {entry.title}
+            </h3>
+            {study ? (
+              <span aria-hidden="true">→</span>
+            ) : (
+              <p>
+                {[entry.platform, entry.gameGenre, entry.year]
+                  .filter(copy)
+                  .join(" · ")}
+              </p>
+            )}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
 }
 
 function Home() {
@@ -337,88 +497,14 @@ function Home() {
       />
     );
   return (
-    <main id="main" className="shell">
-      <section className="hero">
-        <div className="hero-copy">
-          <p className="eyebrow">
-            <span className="signal" /> GAME ENGINEERING LAB
-          </p>
-          <h1>
-            {profile.headline === "Unity Game Developer" ? (
-              <>
-                Unity Game
-                <br />
-                <span>Developer.</span>
-              </>
-            ) : (
-              profile.headline
-            )}
-          </h1>
-          <p className="lede">{profile.summary}</p>
-          <div className="actions">
-            <Link className="button primary" to="/#projects">
-              View projects <span>↘</span>
-            </Link>
-            <Link
-              className="button secondary"
-              to="/world"
-              state={{ from: "/" }}
-            >
-              <span className="accent">◈</span> Explore 3D world
-            </Link>
-          </div>
-        </div>
-        <Link className="hero-art" to="/world" state={{ from: "/" }}>
-          <img
-            src="/campus.jpg"
-            alt="Blue slime with a green sprout in a village of colorful cottages"
-          />
-          <div className="preview-label">
-            <span>Slime Village</span>
-            <span>Explore in 3D ↗</span>
-          </div>
-        </Link>
-      </section>
-      <div className="discipline-strip">
-        <span>UNITY</span>
-        <span>GAMEPLAY SYSTEMS</span>
-        <span>MOBILE PERFORMANCE</span>
-        <span>RENDERING</span>
-        <span>LIVE OPERATIONS</span>
-      </div>
-      <section className="home-section" id="projects">
-        <p className="eyebrow">PROJECT PORTFOLIO</p>
-        <h2>Selected projects</h2>
-        {projects.length ? (
-          <>
-            <Cards records={featured(projects)} kind="projects" />
-            <Link className="button secondary view-all" to="/projects">
-              View all projects <span aria-hidden="true">→</span>
-            </Link>
-          </>
-        ) : (
-          <div className="empty">
-            <span aria-hidden="true">◇</span>
-            {emptyProjects}
-          </div>
-        )}
-      </section>
-      <section className="home-section" id="case-studies">
-        <p className="eyebrow">TECHNICAL WRITE-UPS</p>
-        <h2>Engineering case studies</h2>
-        {cases.length ? (
-          <>
-            <Cards records={featured(cases)} kind="case-studies" />
-            <Link className="button secondary view-all" to="/case-studies">
-              View all case studies <span aria-hidden="true">→</span>
-            </Link>
-          </>
-        ) : (
-          <div className="empty">
-            <span aria-hidden="true">⌁</span>
-            {emptyCases}
-          </div>
-        )}
+    <main id="main" className="home shell">
+      <Profile />
+      <HomeNav />
+      <Highlights kind="projects" />
+      <Highlights kind="case-studies" />
+      <section className="home-section experience" id="experience">
+        <h2>Work experience</h2>
+        <Experience />
       </section>
       <section className="home-section" id="skills">
         <p className="eyebrow">DISCIPLINES</p>
@@ -448,7 +534,9 @@ function Home() {
       <section className="home-section" id="about">
         <p className="eyebrow">PROFILE</p>
         <h2>About me</h2>
-        <About />
+        <div className="about-grid">
+          <Bio />
+        </div>
       </section>
       <section className="home-section" id="contact">
         <p className="eyebrow">CONTACT</p>
@@ -460,7 +548,9 @@ function Home() {
 }
 
 function App() {
-  const { pathname, hash } = useLocation();
+  const { pathname, hash, key } = useLocation();
+  // A second click on the same tab should still return to its section.
+  const anchorKey = hash && key;
   useEffect(() => {
     if (hash) {
       const target = document.getElementById(hash.slice(1));
@@ -472,14 +562,14 @@ function App() {
       !new URLSearchParams(window.location.search).has("room")
     )
       window.scrollTo(0, 0);
-  }, [pathname, hash]);
+  }, [pathname, hash, anchorKey]);
 
   return (
     <>
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <Header />
+      {pathname !== "/" && <Header />}
       {showDrafts && <div className="draft">Local draft preview</div>}
       <Routes>
         <Route index element={<Home />} />

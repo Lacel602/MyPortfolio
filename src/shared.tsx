@@ -271,37 +271,49 @@ export function Cards({
   );
 }
 
-export function About() {
+export function Bio() {
   const { award } = profile;
   return (
+    <div className="bio">
+      <h3>{profile.fullName} <span>({profile.name})</span></h3>
+      <p className="meta">{profile.location}</p>
+      {copy(profile.about) && <p>{profile.about}</p>}
+      <p>{profile.education}</p>
+      <p>{profile.english}</p>
+      {validLink(award.url) && (
+        <a className="award" href={award.url} target="_blank" rel="noreferrer">
+          <span>{award.title}</span>
+          Play {award.game} ↗
+        </a>
+      )}
+    </div>
+  );
+}
+
+export function Experience() {
+  return (
+    <ol>
+      {profile.experience.map((job) => (
+        <li key={job.company}>
+          <div>
+            <strong>{job.company}</strong>
+            <span>{job.dates}</span>
+          </div>
+          <p className="job-role">{job.role}</p>
+          {job.detail && <p>{job.detail}</p>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function About() {
+  return (
     <div className="about-grid">
-      <div className="bio">
-        <h3>{profile.fullName} <span>({profile.name})</span></h3>
-        <p className="meta">{profile.location}</p>
-        {copy(profile.about) && <p>{profile.about}</p>}
-        <p>{profile.education}</p>
-        <p>{profile.english}</p>
-        {validLink(award.url) && (
-          <a className="award" href={award.url} target="_blank" rel="noreferrer">
-            <span>{award.title}</span>
-            Play {award.game} ↗
-          </a>
-        )}
-      </div>
+      <Bio />
       <div className="experience">
         <h3>Work experience</h3>
-        <ol>
-          {profile.experience.map((job) => (
-            <li key={job.company}>
-              <div>
-                <strong>{job.company}</strong>
-                <span>{job.dates}</span>
-              </div>
-              <p className="job-role">{job.role}</p>
-              {job.detail && <p>{job.detail}</p>}
-            </li>
-          ))}
-        </ol>
+        <Experience />
       </div>
     </div>
   );
