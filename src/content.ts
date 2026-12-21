@@ -134,7 +134,6 @@ export function studyProjects(study: Entry) {
 export const domains = [
   {
     id: "gameplay",
-    icon: "◇",
     title: "Gameplay & architecture",
     terms: "Unity 2D & 3D · C# · State machines",
     detail:
@@ -143,7 +142,6 @@ export const domains = [
   },
   {
     id: "optimization",
-    icon: "⌁",
     title: "Optimization & profiling",
     terms: "Unity Profiler · GPU instancing · Addressables",
     detail:
@@ -152,7 +150,6 @@ export const domains = [
   },
   {
     id: "rendering",
-    icon: "◈",
     title: "Rendering & VFX",
     terms: "URP · Shaders · Photoshop · Spine",
     detail:
@@ -161,7 +158,6 @@ export const domains = [
   },
   {
     id: "physics",
-    icon: "◎",
     title: "Physics & AI",
     terms: "PhysX · Active ragdolls · NavMesh · IK",
     detail:
@@ -170,7 +166,6 @@ export const domains = [
   },
   {
     id: "liveops",
-    icon: "⊞",
     title: "Publishing & live operations",
     terms: "Android & iOS · Firebase · AppsFlyer",
     detail:
@@ -183,7 +178,6 @@ export const skills = [
   ...domains,
   {
     id: "tools",
-    icon: "⌘",
     title: "Tools & automation",
     terms: "Unity Editor · .NET · Git · Gemini API",
     detail:

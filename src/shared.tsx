@@ -54,6 +54,43 @@ export function Media({
   );
 }
 
+const icons: Record<string, string> = {
+  iOS: "M17.3 1.3c.1 1.35-.48 2.77-1.34 3.78-.87 1.01-2.2 1.79-3.56 1.68-.13-1.28.47-2.68 1.31-3.64.87-1 2.34-1.75 3.59-1.82ZM20.8 8.62a4.93 4.93 0 0 0-2.44 4.2c0 2.1 1.26 3.75 3.02 4.51-.42 1.26-1.03 2.36-1.9 3.55-1.01 1.39-1.98 2.36-3.43 2.32-1.35-.04-1.84-.86-3.54-.86-1.72 0-2.27.82-3.57.86-1.4.05-2.48-1.13-3.48-2.52C2.72 16.84 1.6 11.1 4.8 8.07a5.4 5.4 0 0 1 3.72-1.48c1.47 0 2.93.97 3.87.97.89 0 2.64-1.1 4.38-1.01a5.24 5.24 0 0 1 4.03 2.07Z",
+  Android: "M3 2.7v18.6l9.35-9.3ZM4.1 1.8l10 5.45 2.05 1.12-2.88 2.77ZM4.1 22.2l12.05-6.57-2.88-2.77ZM14.2 12l3.12-3.02 3.65 2a1.15 1.15 0 0 1 0 2.04l-3.65 2Z",
+  year: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18",
+  platform: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 17h2",
+  gameplay: "M7 6h10q3 0 4 5l1 5q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-5q1-5 4-5Zm-1 5h4M8 9v4m7-1h.1M18 10h.1",
+  newest: "M4 6h10M4 11h7M4 16h4M17 4v16l-4-4m4 4 4-4",
+  oldest: "M4 18h10M4 13h7M4 8h4M17 20V4l-4 4m4-4 4 4",
+  Obby: "M2 20h20V9h-6v4h-6v4H2zM16 9V2l6 2.5L16 7",
+  Party: "m3 21 4-14 10 10-14 4Zm3-10 7 7m-8-3 4 4M11 6q3 0 3-4m2 7 3-3m-1 7q1-3 4-2M8 3h.1M21 16h.1",
+  "Physics sandbox": "m12 2 9 5v10l-9 5-9-5V7l9-5Zm0 10L3 7m9 5 9-5m-9 5v10M7.5 4.5l9 5",
+  Puzzle: "M3 5h6a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-6a3 3 0 1 0-6 0H3v-6a3 3 0 1 0 0-6Z",
+  Simulator: "M4 3v5m0 6v7M12 3v10m0 6v2M20 3v2m0 6v10M1.5 11a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M9.5 16a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M17.5 8a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
+  all: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  featured: "m12 2 3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z",
+  optimization: "M3 18a10 10 0 1 1 18 0H3ZM12 15l5-6M6 12l1 1m5-6v1",
+  rendering: "m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5",
+  physics: "M3 3a12.7 4.6 45 1 0 18 18A12.7 4.6 45 1 0 3 3Zm0 18A12.7 4.6 -45 1 0 21 3 12.7 4.6 -45 1 0 3 21Zm9-9h.1",
+  liveops: "M2 12h5l3-8 4 16 3-8h5",
+  tools: "m7 7-5 5 5 5m10-10 5 5-5 5m-3-14-4 18",
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  phone: "M4 3h4l2 5-3 2a15 15 0 0 0 7 7l2-3 5 2v4q0 2-3 1A19 19 0 0 1 3 6q-.5-3 1-3Z",
+  download: "M12 3v12l-5-5m5 5 5-5M4 15v5h16v-5",
+};
+
+export function Icon({ name, size = 18 }: { name: string; size?: number }) {
+  const solid = name === "iOS" || name === "Android";
+  return (
+    <svg className="ui-icon" aria-hidden="true" viewBox="0 0 24 24"
+      width={size} height={size} fill={solid ? "currentColor" : "none"}
+      stroke={solid ? "none" : "currentColor"} strokeWidth="1.7"
+      strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name] ?? icons.gameplay} />
+    </svg>
+  );
+}
+
 const stores = {
   ios: { name: "App Store", cta: "Download on the App Store" },
   android: { name: "Google Play", cta: "Get it on Google Play" },
@@ -70,6 +107,7 @@ export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
       </p>
     ) : null;
   const { name, cta } = stores[store.platform];
+  const logo = <Icon name={store.platform === "ios" ? "iOS" : "Android"} size={20} />;
   const status = store.status ?? "live";
   const url = validLink(store.url) ? store.url : null;
   const badge =
@@ -82,8 +120,7 @@ export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
     return status === "review" ? (
       <span className={"store-row" + (big ? " big" : "")}>
         <span className={big ? "button secondary store pending" : "store-name"}>
-          {big && <StoreIcon platform={store.platform} />}
-          {name}
+          {logo} {name}
         </span>
         {badge}
       </span>
@@ -94,35 +131,16 @@ export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
         className={
           big
             ? "button store " + (status === "live" ? "primary" : "secondary")
-            : "text-link"
+            : "store-name"
         }
         href={url}
         target="_blank"
         rel="noreferrer"
       >
-        {big ? (
-          <>
-            <StoreIcon platform={store.platform} /> {cta} <span>↗</span>
-          </>
-        ) : (
-          name + " ↗"
-        )}
+        {logo} {big ? cta : name} <span aria-hidden="true">↗</span>
       </a>
       {badge}
     </span>
-  );
-}
-
-function StoreIcon({ platform }: { platform: "ios" | "android" }) {
-  return platform === "android" ? (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M5 3l14 9-14 9z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    </svg>
-  ) : (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <rect x="6" y="2" width="12" height="20" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
-      <path d="M10 18h4" stroke="currentColor" strokeWidth="2" />
-    </svg>
   );
 }
 
@@ -232,15 +250,19 @@ export function Cards({
                 ))}
               </ul>
             )}
-            {study && (
-              <small>{studyProjects(entry).map((project) => project.title).join(" · ")}</small>
-            )}
             {kind === "projects" && copy(entry.ownership) && (
               <p>{entry.ownership}</p>
             )}
-            <div className="link-row">
-              {kind === "projects" && <StoreLink entry={entry} />}
+            <div className="link-row card-footer">
+              {study ? (
+                <small>{studyProjects(entry).map((project) => project.title).join(" · ")}</small>
+              ) : (
+                <StoreLink entry={entry} />
+              )}
               <ExternalLinks items={entry.links} />
+              <span className="category-icon" aria-hidden="true">
+                <Icon name={(study ? entry.domain : entry.gameGenre) ?? "gameplay"} size={20} />
+              </span>
             </div>
           </div>
         </article>
@@ -298,17 +320,17 @@ export function Contact() {
     <div className="link-row contact-links">
       {hasEmail && (
         <a className="button primary" href={"mailto:" + email}>
-          {email} ↗
+          {email} <Icon name="mail" />
         </a>
       )}
       {hasPhone && (
         <a className="button secondary" href={"tel:+84" + phone.slice(1)}>
-          {phone}
+          {phone} <Icon name="phone" />
         </a>
       )}
       {cv && (
         <a className="button secondary" href={cv} download>
-          Download CV ↓
+          Download CV <Icon name="download" />
         </a>
       )}
       <ExternalLinks items={links} />

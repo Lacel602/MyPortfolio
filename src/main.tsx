@@ -27,6 +27,7 @@ import {
   Contact,
   emptyCases,
   emptyProjects,
+  Icon,
   Missing,
 } from "./shared";
 import Detail from "./Detail";
@@ -158,6 +159,7 @@ function StudyIndex() {
             to={filter.id === "all" ? "/case-studies" : "?topic=" + filter.id}
             aria-current={filter === current ? "page" : undefined}
           >
+            <Icon name={filter.id} size={16} />
             {filter.title} · {filter.records.length}
           </Link>
         ))}
@@ -177,38 +179,26 @@ const projectFilters = [
     key: "year",
     label: "Year",
     options: [...new Set(projects.flatMap(projectYears))].sort().reverse(),
-    icon: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18",
+    icon: "year",
   },
   {
     key: "platform",
     label: "Platform",
     options: valuesFor("platform"),
-    icon: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 17h2",
+    icon: "platform",
   },
   {
     key: "gameGenre",
     label: "Genre",
     options: valuesFor("gameGenre"),
-    icon: "M7 6h10q3 0 4 5l1 5q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-5q1-5 4-5Zm-1 5h4M8 9v4m7-1h.1M18 10h.1",
+    icon: "gameplay",
   },
 ] as const;
 
 function FilterLabel({ icon, title }: { icon: string; title: string }) {
   return (
     <span>
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width="16"
-        height="16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d={icon} />
-      </svg>
+      <Icon name={icon} size={16} />
       {title}
     </span>
   );
@@ -249,29 +239,41 @@ function ProjectIndex() {
       >
         {projectFilters.map(({ key, label, options, icon }) => (
           <label key={key}>
-            <FilterLabel icon={icon} title={label} />
+            <FilterLabel
+              icon={key === "year" ? icon : params.get(key) || icon}
+              title={label}
+            />
             <select
               value={params.get(key) ?? ""}
               onChange={(e) => update(key, e.target.value)}
             >
-              <option value="">All {label.toLowerCase()}s</option>
+              <option value="">
+                <Icon name="all" />
+                All {label.toLowerCase()}s
+              </option>
               {options.map((value) => (
-                <option key={value}>{value}</option>
+                <option key={value} value={value}>
+                  <Icon name={key === "year" ? icon : value} />
+                  {value}
+                </option>
               ))}
             </select>
           </label>
         ))}
         <label>
-          <FilterLabel
-            icon="M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4"
-            title="Sort by"
-          />
+          <FilterLabel icon={oldest ? "oldest" : "newest"} title="Sort by" />
           <select
             value={oldest ? "oldest" : ""}
             onChange={(e) => update("sort", e.target.value)}
           >
-            <option value="">Newest first</option>
-            <option value="oldest">Oldest first</option>
+            <option value="">
+              <Icon name="newest" />
+              Newest first
+            </option>
+            <option value="oldest">
+              <Icon name="oldest" />
+              Oldest first
+            </option>
           </select>
         </label>
       </div>
@@ -424,8 +426,8 @@ function Home() {
         <div className="skills">
           {skills.map((skill) => (
             <article key={skill.id}>
-              <span className="skill-icon" aria-hidden="true">
-                {skill.icon}
+              <span className="category-icon">
+                <Icon name={skill.id} size={22} />
               </span>
               <h3>{skill.title}</h3>
               <p className="skill-terms">{skill.terms}</p>
