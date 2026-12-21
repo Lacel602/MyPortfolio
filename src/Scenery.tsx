@@ -5,9 +5,12 @@ import {
   Color,
   ConeGeometry,
   Float32BufferAttribute,
+  AmbientLight,
   DirectionalLight,
   DoubleSide,
   Group,
+  HemisphereLight,
+  AdditiveBlending,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -25,16 +28,19 @@ import {
   decor,
   flowers,
   ground,
+  groundAt,
   halos,
+  lamps,
   pond,
   sites,
   stream,
-  toWorld,
   trees,
   tufts,
 } from "./village";
 import { Ocean, WaterFeatures } from "./Ocean";
-import { Halos, LightBurst, Motes, Smoke, type Glow } from "./fx";
+import Sky from "./Sky";
+import { sky, updateSky } from "./daylight";
+import { Halos, LightBurst, Motes, Smoke, shareUniforms, type Glow } from "./fx";
 import { cutaway, injectCut } from "./cutaway";
 import { sound } from "./audio";
 
@@ -135,6 +141,8 @@ function House({
       body.current.position.y = Math.sin(t * 1.1) * 0.05;
       body.current.rotation.x = Math.sin(t * 0.9) * 0.035;
     }
+    // Windows burn brighter as night falls.
+    materials.glow.color.setScalar(0.85 + 1.25 * sky.night.value);
     const glow = materials.solid;
     glow.emissiveIntensity += ((hover ? 0.22 : 0) - glow.emissiveIntensity) * (1 - Math.exp(-12 * dt));
   });
@@ -293,7 +301,7 @@ function Bushes({ player, moving }: { player: RefObject<Vector3>; moving: RefObj
 }
 
 /* ------------------------------- Gulls ------------------------------ */
-function buildGull() {
+export function buildGull() {
   const body = new Builder();
   const white = "#fffdf6", silver = "#c4d4e1", ink = "#283446";
   body.ball([0, 0, 0], [0.135, 0.12, 0.32], white, undefined, [9, 6]);
@@ -398,6 +406,121 @@ const ffColors = ["#fff3a0", "#d9ff8a", "#ffe08a"];
 const propsMaterial = cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
 const decorGlowMaterial = cutaway(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
 
+/* ---------------------------- Night lights --------------------------- *
+ * After dark the lamps throw warm pools on the paths, doorways spill light
+ * onto their steps, and a handful of real lights pick out the plaza and pier.
+ * ---------------------------------------------------------------------- */
+const poolVertex = `
+ attribute vec3 tint;
+ varying vec2 vUv;
+ varying vec3 vTint;
+ void main(){
+   vUv = uv;
+   vTint = tint;
+   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+ }`;
+const poolFragment = `
+ uniform float level;
+ uniform float time;
+ varying vec2 vUv;
+ varying vec3 vTint;
+ void main(){
+   float d = length(vUv - .5) * 2.;
+   float a = pow(clamp(1. - d, 0., 1.), 2.2) * level;
+   a *= .93 + .07 * sin(time * 7. + vTint.r * 40.);
+   gl_FragColor = vec4(vTint * a, a);
+   #include <colorspace_fragment>
+ }`;
+const pools = (() => {
+  const spots: { x: number; y: number; z: number; r: number; color: string }[] = [
+    ...lamps.map((l) => ({ x: l.x, y: l.ground, z: l.z, r: 2.3, color: "#ff9a3c" })),
+    ...sites
+      .filter((site) => !site.water)
+      .map((site) => ({ x: site.frontX, y: groundAt(site.frontX, site.frontZ), z: site.frontZ, r: 2.6, color: "#ffb45a" })),
+  ];
+  const pos: number[] = [],
+    uv: number[] = [],
+    tint: number[] = [],
+    index: number[] = [];
+  const c = new Color();
+  spots.forEach((p, i) => {
+    c.set(p.color);
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      pos.push(p.x + (u - 0.5) * p.r * 2, p.y + 0.05, p.z + (v - 0.5) * p.r * 2);
+      uv.push(u, v);
+      tint.push(c.r, c.g, c.b);
+    }
+    index.push(i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2);
+  });
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setAttribute("tint", new Float32BufferAttribute(tint, 3));
+  g.setIndex(index);
+  return g;
+})();
+// A few lamps, spread over the island, cast real light.
+const litLamps = (() => {
+  const picked = [lamps.reduce((best, l) => (Math.hypot(l.x, l.z) < Math.hypot(best.x, best.z) ? l : best), lamps[0])];
+  while (picked.length < Math.min(5, lamps.length)) {
+    let far = lamps[0],
+      farD = -1;
+    for (const l of lamps) {
+      const d = Math.min(...picked.map((p) => Math.hypot(p.x - l.x, p.z - l.z)));
+      if (d > farD) {
+        far = l;
+        farD = d;
+      }
+    }
+    picked.push(far);
+  }
+  return picked.filter(Boolean);
+})();
+function NightLights() {
+  const lights = useRef<(PointLight | null)[]>([]);
+  const uniforms = useMemo(() => ({ level: { value: 0 }, time: { value: 0 } }), []);
+  useFrame(({ clock }) => {
+    const night = sky.night.value;
+    uniforms.level.value = 0.66 * night;
+    uniforms.time.value = clock.elapsedTime;
+    decorGlowMaterial.color.setScalar(0.85 + 1.15 * night);
+    lights.current.forEach((light, i) => {
+      if (light) light.intensity = night * (9 + Math.sin(clock.elapsedTime * 6 + i * 2) * 0.6);
+    });
+  });
+  return (
+    <>
+      <mesh geometry={pools} renderOrder={1} dispose={null}>
+        <shaderMaterial
+          vertexShader={poolVertex}
+          fragmentShader={poolFragment}
+          uniforms={uniforms}
+          ref={shareUniforms(uniforms)}
+          transparent
+          depthWrite={false}
+          blending={AdditiveBlending}
+          polygonOffset
+          polygonOffsetFactor={-2}
+          polygonOffsetUnits={-2}
+        />
+      </mesh>
+      {litLamps.map((l, i) => (
+        <pointLight
+          key={i}
+          ref={(light) => {
+            lights.current[i] = light;
+          }}
+          position={[l.x, l.y - 0.1, l.z]}
+          color="#ffad55"
+          intensity={0}
+          distance={6.5}
+          decay={1.5}
+        />
+      ))}
+    </>
+  );
+}
+
 // One warm light that sits in whichever doorway is open.
 function DoorLight({ doors }: { doors: RefObject<number[]> }) {
   const light = useRef<PointLight>(null!);
@@ -443,6 +566,9 @@ export default function Village({
   rich: boolean;
 }) {
   const sun = useRef<DirectionalLight>(null!);
+  const fill = useRef<DirectionalLight>(null!);
+  const hemi = useRef<HemisphereLight>(null!);
+  const ambient = useRef<AmbientLight>(null!);
   const foliageMaterial = useMemo(
     () => windMaterial(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), "sway"),
     [],
@@ -452,21 +578,33 @@ export default function Village({
     sun.current.target.position.set(0, 0, 0);
     sun.current.target.updateMatrixWorld();
   }, []);
+  const clock = useRef(0);
   useFrame((_, dt) => {
     wind.uTime.value += Math.min(dt, 0.1);
     wind.uPlayer.value.copy(player.current);
+    // Follow Hanoi time: re-read the clock every few seconds and relight.
+    clock.current -= dt;
+    if (clock.current > 0) return;
+    clock.current = 5;
+    updateSky();
+    sun.current.position.copy(sky.light);
+    sun.current.color.copy(sky.sun.value);
+    sun.current.intensity = sky.sunIntensity;
+    fill.current.color.copy(sky.fill.value);
+    fill.current.intensity = sky.fillIntensity;
+    hemi.current.color.copy(sky.sky.value);
+    hemi.current.groundColor.copy(sky.soil.value);
+    hemi.current.intensity = sky.hemiIntensity;
+    ambient.current.intensity = sky.ambientIntensity;
   });
-  const sunPos = useMemo(() => {
-    const [x, z] = toWorld(-9, -6);
-    return [x, 15, z] as [number, number, number];
-  }, []);
   return (
     <group>
-      <hemisphereLight intensity={1.05} color="#cfe9ff" groundColor="#6b8a4a" />
-      <ambientLight intensity={0.18} color="#ffe9d0" />
+      <Sky />
+      <hemisphereLight ref={hemi} intensity={1.05} color="#cfe9ff" groundColor="#6b8a4a" />
+      <ambientLight ref={ambient} intensity={0.18} color="#ffe9d0" />
       <directionalLight
         ref={sun}
-        position={sunPos}
+        position={sky.light.toArray()}
         color="#ffe2b8"
         intensity={2.5}
         castShadow
@@ -480,8 +618,8 @@ export default function Village({
         shadow-camera-near={1}
         shadow-camera-far={45}
       />
-      <directionalLight position={[10, 6, -12]} color="#9fc8ff" intensity={0.55} />
-      <Ocean />
+      <directionalLight ref={fill} position={[10, 6, -12]} color="#9fc8ff" intensity={0.55} />
+      <Ocean rich={rich} />
       <mesh geometry={ground} receiveShadow castShadow onClick={onGround} dispose={null}>
         <meshStandardMaterial vertexColors roughness={0.95} />
       </mesh>
@@ -496,10 +634,11 @@ export default function Village({
         <House key={i} index={i} hover={hover === i} doors={doors} onHover={onHover} onSelect={onSelect} model={models?.[i]} />
       ))}
       <DoorLight doors={doors} />
+      <NightLights />
       <Gulls />
       <Smoke sources={smokeSources} />
-      <Halos glows={villageGlows} boost={0.7} />
-      <Motes positions={fireflies} colors={ffColors} size={0.16} />
+      <Halos glows={villageGlows} boost={0.7} nightly />
+      <Motes positions={fireflies} colors={ffColors} size={0.16} nightly />
     </group>
   );
 }

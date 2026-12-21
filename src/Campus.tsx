@@ -11,12 +11,19 @@ import { sound } from "./audio";
 import { cut } from "./cutaway";
 import { houses } from "./buildings";
 import { coast, fallBottom, findPath, groundAt, sites, toWorld, walkable } from "./village";
-import { FOV, doorPoses, followPose, outward, overviewPose, placeSigns, pose, type Pose } from "./villageCamera";
+import { WALL_FOV, gaze, resetExhibits, stepBack, useWall, wallPose } from "./roomView";
+import Reader from "./Reader";
+import { FOV, doorPoses, followPose, heroPose, outward, overviewPose, placeSigns, pose, type Pose } from "./villageCamera";
 
 type Props = {
   rooms: { id: string; name: string }[];
   active?: string;
   onSelect: (id?: string) => void;
+  /** Homepage cover: a still, low shot over the water with no controls. */
+  hero?: boolean;
+  /** Reduced motion: snap the camera instead of flying it. */
+  still?: boolean;
+  onReady?: () => void;
 };
 type Mode = "map" | "enter" | "inside" | "leave" | "swap";
 const shortNames = ["Studio", "Optimization", "Rendering", "Physics", "LiveOps", "Contact"];
@@ -55,6 +62,11 @@ type SceneProps = Props & {
 
 function Scene(props: SceneProps) {
   const { activeIndex, rooms, onSelect, overview, hover, near, setNear, labels, fade, rich } = props;
+  const hero = !!props.hero;
+  const heroRef = useRef(hero);
+  heroRef.current = hero;
+  // Flight between the cover shot and the playable views.
+  const flight = useRef({ start: -Infinity, t: Infinity, from: pose() });
   const { camera, size, scene, pointer } = useThree();
   const cam = camera as PerspectiveCamera;
   const avatar = useRef<Group>(null!);
@@ -92,7 +104,8 @@ function Scene(props: SceneProps) {
   // Start pose.
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
-    overviewPose(aspect, view.current);
+    if (hero) heroPose(aspect, view.current);
+    else overviewPose(aspect, view.current);
     cam.fov = FOV;
     cam.near = 0.1;
     cam.far = 300;
@@ -100,16 +113,42 @@ function Scene(props: SceneProps) {
     if (seq.current.mode === "inside") {
       fade.current?.style.setProperty("opacity", "1");
       props.setMode("inside");
-    }
+    } else if (!hero) descend();
     props.onReady();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Drop in from above the clouds toward the new view while they part.
+  function descend() {
+    const aspect = size.width / Math.max(1, size.height);
+    const f = flight.current;
+    const to = heroRef.current ? heroPose(aspect, f.from) : overviewPose(aspect, f.from);
+    if (heroRef.current) to.pos.y += 9;
+    else to.pos.addScaledVector(outward, 14).y += 6;
+    to.target.y += 2.5;
+    view.current.pos.copy(to.pos);
+    view.current.target.copy(to.target);
+    f.start = performance.now();
+    f.t = 0;
+  }
+  useEffect(() => {
+    if (first.current) return;
+    descend();
+    keys.current.clear();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hero]);
   useEffect(() => {
     if (first.current) return;
     player.current.copy(SPAWN).setY(groundAt(SPAWN.x, SPAWN.z));
     route.current = [];
     heading.current = Math.PI / 6;
   }, [props.reset]);
+
+  // A new room starts with nothing picked up.
+  useEffect(() => {
+    resetExhibits();
+    gaze.k = 0;
+    return resetExhibits;
+  }, [room]);
 
   // React to the selected room changing: walk in, swap rooms, or walk out.
   useEffect(() => {
@@ -152,9 +191,10 @@ function Scene(props: SceneProps) {
       const key = e.key.toLowerCase();
       sound.unlock();
       const mode = seq.current.mode;
+      if (heroRef.current) return;
       if (mode === "inside" && key === "escape") {
         e.preventDefault();
-        onSelect();
+        if (!stepBack()) onSelect();
         return;
       }
       if (mode !== "map") return;
@@ -192,7 +232,7 @@ function Scene(props: SceneProps) {
   }, [rooms, onSelect]);
 
   const onGround = useCallback((e: ThreeEvent<MouseEvent>) => {
-    if (seq.current.mode !== "map" || e.delta > 6) return;
+    if (seq.current.mode !== "map" || heroRef.current || e.delta > 6) return;
     e.stopPropagation();
     sound.unlock();
     const p = player.current;
@@ -207,14 +247,14 @@ function Scene(props: SceneProps) {
   }, []);
   const selectHouse = useCallback(
     (i: number) => {
-      if (seq.current.mode !== "map") return;
+      if (seq.current.mode !== "map" || heroRef.current) return;
       sound.unlock();
       onSelect(rooms[i].id);
     },
     [onSelect, rooms],
   );
 
-  const temp = useMemo(() => ({ dir: new Vector3(), ap: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize() }), []);
+  const temp = useMemo(() => ({ dir: new Vector3(), ap: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize(), look: new Vector3(), wallPos: new Vector3(), wallTarget: new Vector3() }), []);
   useFrame((state, frameDt) => {
     const dt = Math.min(frameDt, 0.05);
     const s = seq.current;
@@ -279,11 +319,25 @@ function Scene(props: SceneProps) {
     /* --- Sequences --- */
     const site = s.site;
     if (s.mode === "map") {
-      if (overview) overviewPose(aspect, goal.current);
+      if (hero) heroPose(aspect, goal.current, state.clock.elapsedTime);
+      else if (overview) overviewPose(aspect, goal.current);
       else followPose(p, aspect, goal.current);
-      const k = 1 - Math.exp(-4.5 * dt);
-      view.current.pos.lerp(goal.current.pos, k);
-      view.current.target.lerp(goal.current.target, k);
+      const f = flight.current;
+      // Wall-clock time, so the crane keeps pace with the frame sliding across the page.
+      f.t = (performance.now() - f.start) / 1000;
+      if (props.still) {
+        view.current.pos.copy(goal.current.pos);
+        view.current.target.copy(goal.current.target);
+      } else if (f.t < 2.6) {
+        // Crane between the cover and the map: rise (or settle) first, then glide.
+        const k = ease(clamp01(f.t / 2.6));
+        view.current.pos.lerpVectors(f.from.pos, goal.current.pos, k);
+        view.current.target.lerpVectors(f.from.target, goal.current.target, ease(clamp01(f.t / 2.3)));
+      } else {
+        const k = 1 - Math.exp(-4.5 * dt);
+        view.current.pos.lerp(goal.current.pos, k);
+        view.current.target.lerp(goal.current.target, k);
+      }
       setFade(0);
     } else if (s.mode === "enter") {
       const poses = doorPoses(site);
@@ -391,7 +445,10 @@ function Scene(props: SceneProps) {
     const deck = room === 5;
     scene.background = showRoom ? (deck ? deckBackground : roomBackground) : mapBackground;
     scene.fog = showRoom ? (deck ? deckFog : roomFog) : null;
-    const fov = showRoom ? 50 : FOV;
+    // Walk up to a wall of exhibits (the bookcase, frames, screens).
+    gaze.k += ((gaze.wall && showRoom ? 1 : 0) - gaze.k) * (1 - Math.exp(-3.2 * Math.min(frameDt, 0.2)));
+    const closeIn = gaze.k * gaze.k * (3 - 2 * gaze.k);
+    const fov = showRoom ? 50 + (WALL_FOV - 50) * closeIn : FOV;
     if (cam.fov !== fov) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
@@ -399,15 +456,23 @@ function Scene(props: SceneProps) {
     if (showRoom) {
       const back = 7.3 + Math.max(0, 1.7 - aspect) * 4.5;
       cam.position.set(pointer.x * 0.35, 2.55 + pointer.y * 0.15, back);
-      cam.lookAt(pointer.x * 0.12, 1.25, -1);
+      temp.look.set(pointer.x * 0.12, 1.25, -1);
+      if (gaze.last && gaze.k > 1e-3) {
+        wallPose(gaze.last, aspect, pointer.x, temp.wallPos, temp.wallTarget);
+        temp.wallPos.y += pointer.y * 0.04;
+        cam.position.lerp(temp.wallPos, closeIn);
+        temp.look.lerp(temp.wallTarget, closeIn);
+      }
+      cam.lookAt(temp.look);
     } else {
       cam.position.copy(view.current.pos);
       cam.lookAt(view.current.target);
     }
 
     /* --- Signs and sound --- */
-    placeSigns(cam, size.width, size.height, p, labels, s.mode !== "map");
-    if (s.mode === "map" || s.mode === "enter" || (s.mode === "leave" && s.t > 0.35)) {
+    placeSigns(cam, size.width, size.height, p, labels, s.mode !== "map" || hero || flight.current.t < 1.6);
+    if (hero) sound.ambience(0, 0, 0);
+    else if (s.mode === "map" || s.mode === "enter" || (s.mode === "leave" && s.t > 0.35)) {
       const r = Math.hypot(p.x, p.z);
       const shore = coast(Math.atan2(p.x, p.z)) - r;
       const ocean = (overview ? 0.6 : 0.3) + 0.7 * clamp01(1 - shore / 6);
@@ -495,12 +560,24 @@ export default function Campus(props: Props) {
       sound.ambience(0, 0, 0);
     };
   }, []);
-  useEffect(() => sound.suspend(!onScreen), [onScreen]);
+  useEffect(() => void sound.suspend(!onScreen), [onScreen]);
   useEffect(() => {
     if (mode !== "inside") setPortalHover(false);
   }, [mode]);
+  useEffect(() => {
+    if (ready) props.onReady?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+  // Arriving from the cover always opens on the whole village.
+  useEffect(() => {
+    if (props.hero) {
+      setOverview(true);
+      setHover(-1);
+    }
+  }, [props.hero]);
   if (!supported || failed) throw Error("WebGL unavailable");
   const inRoom = mode === "inside" || mode === "swap";
+  const wall = useWall();
   const roomName = activeIndex >= 0 ? props.rooms[activeIndex].name : "";
   return (
     <>
@@ -537,8 +614,8 @@ export default function Campus(props: Props) {
       >
         <Canvas
           shadows="percentage"
-          frameloop={onScreen ? "always" : "never"}
-          dpr={[1, window.innerWidth < 600 ? 1.25 : 1.75]}
+          frameloop={onScreen ? (props.still ? "demand" : "always") : "never"}
+          dpr={[1, window.innerWidth < 600 || props.hero ? 1.25 : 1.75]}
           camera={{ fov: FOV, near: 0.1, far: 300, position: [20, 25, 30] }}
           gl={{ powerPreference: "high-performance" }}
           onCreated={({ gl }) => {
@@ -587,20 +664,21 @@ export default function Campus(props: Props) {
             </button>
           ))}
         <div className="world-fade" ref={fade} />
+        {inRoom && <Reader />}
         <div className="game-cursor" ref={cursor} hidden />
         <div className="tap-pulse" ref={pulse} />
       </div>
-      {!ready && <progress className="hint" aria-label="Preparing scene" />}
-      {inRoom ? (
-        <button className="map-toggle" onClick={() => props.onSelect()}>
-          ← Back to village
+      {!ready && !props.hero && <progress className="hint" aria-label="Preparing scene" />}
+      {props.hero ? null : inRoom ? (
+        <button className="map-toggle" onClick={() => (wall ? stepBack() : props.onSelect())}>
+          {wall ? "← Step back" : "← Back to village"}
         </button>
       ) : (
         <button className="map-toggle" disabled={mode !== "map"} onClick={() => setOverview(!overview)}>
           {overview ? "Follow slime" : "Village map"}
         </button>
       )}
-      <button
+      {!props.hero && <button
         className="sound-toggle"
         aria-pressed={!muted}
         aria-label={muted ? "Turn sound on" : "Turn sound off"}
@@ -611,14 +689,22 @@ export default function Campus(props: Props) {
         }}
       >
         {muted ? "🔇" : "🔊"}
-      </button>
-      {!inRoom && (
+      </button>}
+      {!inRoom && !props.hero && (
         <button className="reset" disabled={mode !== "map"} onClick={() => setReset(reset + 1)}>
           ⌂ Reset
         </button>
       )}
-      {inRoom ? (
-        <span className="hint">{roomName} · click the door or press Esc to leave</span>
+      {props.hero ? null : inRoom ? (
+        <span className="hint">
+          {wall
+            ? activeIndex === 0 && wall.normal.z > 0.5
+              ? "Pick a book to read it · Esc to step back"
+              : "Pick one to open it · Esc to step back"
+            : activeIndex === 5
+              ? roomName + " · tap the letters on the chart table · door or Esc to leave"
+              : roomName + " · click the " + (activeIndex === 0 ? "bookcase or frames" : "wall display") + " to look closer · Esc to leave"}
+        </span>
       ) : (
         near >= 0 && mode === "map" && <span className="hint">E · Enter {props.rooms[near].name}</span>
       )}

@@ -13,6 +13,7 @@ import {
   ShaderMaterial,
   type Camera,
 } from "three";
+import { sky } from "./daylight";
 
 export type Glow = { at: [number, number, number]; color: string; size: number; flicker?: number };
 
@@ -50,7 +51,7 @@ const haloFragment = `
  }`;
 
 // Soft additive halos that stand in for bloom around lamps, windows and crystals.
-export function Halos({ glows, boost = 0.85 }: { glows: Glow[]; boost?: number }) {
+export function Halos({ glows, boost = 0.85, nightly = false }: { glows: Glow[]; boost?: number; nightly?: boolean }) {
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
     const pos: number[] = [],
@@ -77,6 +78,8 @@ export function Halos({ glows, boost = 0.85 }: { glows: Glow[]; boost?: number }
   useFrame(({ size, camera }, dt) => {
     uniforms.time.value += dt;
     uniforms.scale.value = pixelScale(size.height, camera);
+    // Lamps and windows bloom after dark and fade back in daylight.
+    if (nightly) uniforms.boost.value = boost * (0.6 + 0.9 * sky.night.value);
   });
   return (
     <points geometry={geometry} frustumCulled={false} renderOrder={5}>
@@ -164,11 +167,12 @@ const moteVertex = `
    gl_Position = projectionMatrix * mv;
  }`;
 const moteFragment = `
+ uniform float level;
  varying vec3 vColor;
  varying float vAlpha;
  void main(){
    float d = length(gl_PointCoord - .5) * 2.;
-   float a = (pow(max(1. - d, 0.), 3.) + smoothstep(.25, 0., d)) * vAlpha;
+   float a = (pow(max(1. - d, 0.), 3.) + smoothstep(.25, 0., d)) * vAlpha * level;
    gl_FragColor = vec4(vColor, a);
    #include <colorspace_fragment>
  }`;
@@ -177,10 +181,12 @@ export function Motes({
   positions,
   colors,
   size = 0.35,
+  nightly = false,
 }: {
   positions: [number, number, number][];
   colors: string[];
   size?: number;
+  nightly?: boolean;
 }) {
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
@@ -192,10 +198,15 @@ export function Motes({
     g.setAttribute("tint", new Float32BufferAttribute(tint, 3));
     return g;
   }, [positions, colors]);
-  const uniforms = useMemo(() => ({ time: { value: 0 }, scale: { value: 400 }, size: { value: size } }), [size]);
+  const uniforms = useMemo(
+    () => ({ time: { value: 0 }, scale: { value: 400 }, size: { value: size }, level: { value: 1 } }),
+    [size],
+  );
   useFrame(({ size: s, camera }, dt) => {
     uniforms.time.value += dt;
     uniforms.scale.value = pixelScale(s.height, camera);
+    // Fireflies come out at dusk.
+    if (nightly) uniforms.level.value = 0.2 + 0.8 * sky.night.value;
   });
   return (
     <points geometry={geometry} frustumCulled={false} renderOrder={5}>

@@ -20,6 +20,10 @@ import { Builder, doorLeaf, palette, random, shade, type V3 } from "./geo";
 import { Halos, LightBurst, Motes, type Glow, shareUniforms } from "./fx";
 import Slime, { type Activity } from "./Slime";
 import { sound } from "./audio";
+import { Bookcase, EmailTag, Gallery, PerchedGull } from "./Exhibits";
+import { read, studiesFor } from "./roomView";
+import { buildGull } from "./Scenery";
+import { profile } from "./content";
 
 export const ROOM = { w: 10, d: 7.5, h: 4.1, back: -4, front: 3.5 };
 // The way out: a plank door set into the back wall.
@@ -116,11 +120,11 @@ function buildRoom(index: number, accent: string) {
   glows.push({ at: [fx + 0.3, 1.66, fz + 0.4], color: accent, size: 0.9, flicker: 0.05 });
   b.cyl([fx - 0.35, 1.62, fz + 0.4], 0.07, 0.09, 0.22, "#5b3d6e", 8);
 
-  // Bookshelf on the right wall.
+  // Bookshelf on the right wall (the studio hangs its gameplay studies there instead).
   const sx = w / 2 - 0.35;
-  for (const z of [-3.6, -0.7]) b.box([sx, 1.5, z], [0.5, 3, 0.1], beam);
-  b.box([sx + 0.2, 1.5, -2.15], [0.1, 3, 3], woodB);
-  for (let k = 0; k < 5; k++) {
+  if (index !== 0) for (const z of [-3.6, -0.7]) b.box([sx, 1.5, z], [0.5, 3, 0.1], beam);
+  if (index !== 0) b.box([sx + 0.2, 1.5, -2.15], [0.1, 3, 3], woodB);
+  for (let k = 0; k < 5 && index !== 0; k++) {
     const y = 0.1 + k * 0.72;
     b.box([sx, y, -2.15], [0.52, 0.06, 3], beam);
     if (k === 4) continue;
@@ -141,15 +145,7 @@ function buildRoom(index: number, accent: string) {
       z += t + (lean ? 0.06 : 0);
     }
   }
-  // Tapestry and banners in the house colour.
-  b.box([1.0, 2.35, back + 0.12], [1.7, 2.1, 0.04], accent);
-  b.box([1.0, 2.35, back + 0.1], [1.86, 2.26, 0.03], shade(accent, -0.2));
-  b.cyl([1.0, 3.45, back + 0.18], 0.04, 0.04, 2.0, palette.gold, 8, [0, 0, Math.PI / 2]);
-  b.torus([1.0, 2.45, back + 0.16], 0.45, 0.05, palette.gold, Math.PI * 2, undefined, [5, 24]);
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    b.box([1.0 + Math.sin(a) * 0.22, 2.45 + Math.cos(a) * 0.22, back + 0.16], [0.06, 0.32, 0.02], palette.gold, [0, 0, -a]);
-  }
+  // Banner in the house colour; the middle of the back wall holds the exhibits.
   for (const x of [-4.0]) {
     b.box([x, 2.6, back + 0.12], [0.62, 1.4, 0.03], shade(accent, -0.08));
     b.prism([x, 1.65, back + 0.12], 0.31, -0.3, 0.03, shade(accent, -0.08));
@@ -537,6 +533,8 @@ function FloatingBook({ accent }: { accent: string }) {
   );
 }
 
+const BOOKCASE: V3 = [0.35, 0, ROOM.back + 0.06];
+const EXHIBIT_DOMAINS = ["gameplay", "optimization", "rendering", "physics", "liveops"];
 const ACTIVITIES: Activity[] = ["warm", "read", "read", "warm", "read", "steer"];
 const SPOTS: Record<"warm" | "read", { at: V3; yaw: number }> = {
   warm: { at: [-2.45, 0, -2.0], yaw: -0.3 },
@@ -629,6 +627,21 @@ function Room({
         <meshBasicMaterial vertexColors toneMapped={false} />
       </mesh>
       <Centerpiece index={index} accent={accent} />
+      {index === 0 ? (
+        <>
+          <Bookcase at={BOOKCASE} accent={accent} />
+          <Gallery entries={studiesFor("gameplay")} look="frame" at={[ROOM.w / 2 - 0.1, 1.0, -2.2]} yaw={-Math.PI / 2} width={2.6} height={2.2} accent={accent} />
+        </>
+      ) : (
+        <Gallery
+          entries={studiesFor(EXHIBIT_DOMAINS[index])}
+          look={index === 1 || index === 4 ? "screen" : "frame"}
+          at={[0.35, 0.95, ROOM.back + 0.08]}
+          width={2.8}
+          height={2.3}
+          accent={accent}
+        />
+      )}
       <Resident activity={activity} at={spotAt.at} yaw={spotAt.yaw} rich={rich} accent={accent} />
       <ExitDoor at={[EXIT.x, 0, ROOM.back + 0.13]} w={EXIT.w} h={EXIT.h} stone hover={hover} setHover={setHover} onExit={onExit} />
       <group ref={flames} position={[fx, 0.25, fz]}>
@@ -842,6 +855,7 @@ function Deck({
   onExit: () => void;
 }) {
   const deck = useMemo(() => buildDeck(accent), [accent]);
+  const gull = useMemo(buildGull, []);
   const ship = useRef<Group>(null!);
   const wheel = useRef<Group>(null!);
   const sail = useRef<Mesh>(null!);
@@ -941,9 +955,27 @@ function Deck({
           ))}
         </group>
         <Resident activity="steer" at={[-0.4, 0, -2.0]} yaw={0} rich={rich} accent={accent} />
-        <group position={[2.15, 0, 1.5]}>
+        <group
+          position={[2.15, 0, 1.5]}
+          onClick={(e) => {
+            e.stopPropagation();
+            sound.unlock();
+            read({ kind: "about" });
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            document.documentElement.classList.add("exhibit-hover");
+          }}
+          onPointerOut={() => document.documentElement.classList.remove("exhibit-hover")}
+        >
           <Centerpiece index={5} accent={accent} />
+          <mesh position={[0, 1.0, -0.5]} visible={false}>
+            <cylinderGeometry args={[0.72, 0.72, 0.3, 16]} />
+          </mesh>
         </group>
+        <Halos glows={[{ at: [2.15, 1.1, 1.0], color: "#ffe2a8", size: 1.2, flicker: 0.15 }]} />
+        <PerchedGull at={[1.22, 1.05, 3.35]} yaw={-0.9} body={gull.body} wing={gull.wing} phone={profile.phone} />
+        <EmailTag at={[0, 1.24, 4.2]} email={profile.email} />
         <ExitDoor at={[1.75, 0, -2.66]} w={0.95} h={1.85} stone={false} hover={hover} setHover={setHover} onExit={onExit} />
         <pointLight position={[2.15, 1.5, 1.0]} color="#ffc27a" intensity={3} distance={4} decay={1.8} />
         <pointLight position={[-1.1, 1.6, -2.2]} color="#ffb35c" intensity={4} distance={5} decay={1.8} />

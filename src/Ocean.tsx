@@ -6,13 +6,16 @@ import {
   CircleGeometry,
   Float32BufferAttribute,
   Group,
+  PlaneGeometry,
   Points,
   ShaderMaterial,
   Vector3,
 } from "three";
-import { useMemo, useRef } from "react";
+import { Reflector } from "three/addons/objects/Reflector.js";
+import { useEffect, useMemo, useRef } from "react";
 import type { V3 } from "./geo";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
+import { sky } from "./daylight";
 import {
   SEA,
   SPRING_LEVEL,
@@ -27,17 +30,28 @@ import {
 } from "./village";
 
 const oceanVertex = `
+ uniform mat4 textureMatrix;
  varying vec3 vWorld;
+ varying vec4 vMirror;
  void main(){
    vec4 w = modelMatrix * vec4(position, 1.);
    vWorld = w.xyz;
+   vMirror = textureMatrix * vec4(position, 1.);
    gl_Position = projectionMatrix * viewMatrix * w;
  }`;
+// The same lake as the homepage cover: a distorted mirror of the lit village
+// over a deep, time-of-day tinted body, with turquoise shallows and a foam
+// line where it meets the island.
 const oceanFragment = `
  uniform float time;
  uniform sampler2D heights;
+ uniform sampler2D tDiffuse;
  uniform float sea;
+ uniform vec3 deep, mid, shallow, horizon, sun;
+ uniform vec3 sunDir;
+ uniform float day, twilight, night;
  varying vec3 vWorld;
+ varying vec4 vMirror;
  void main(){
    vec2 p = vWorld.xz;
    float t = time;
@@ -45,43 +59,110 @@ const oceanFragment = `
    float inside = step(0., uv.x) * step(uv.x, 1.) * step(0., uv.y) * step(uv.y, 1.);
    float ground = mix(-1.5, texture2D(heights, uv).r * 4. - 1.5, inside);
    float depth = sea - ground;
-   float far = smoothstep(11., 30., length(p));
-   float swell = sin(p.x * 1.7 + p.y * 0.6 + t) * 0.03 + sin(p.y * 2.3 - t * 1.2) * 0.025;
-   vec3 shallow = vec3(0.24, 0.86, 0.82);
-   vec3 mid = vec3(0.05, 0.56, 0.78);
-   vec3 deep = vec3(0.02, 0.27, 0.62);
-   vec3 color = mix(shallow, mid, smoothstep(0.0, 0.55, depth + swell));
-   color = mix(color, deep, far);
+   float dist = length(p);
+   float far = smoothstep(11., 34., dist);
+
+   // Long swells with short ripples riding on them.
+   float swell = sin(1.4 * p.y + 1.7 * t + sin(p.x * .66));
+   float ripple = sin(p.y * 5. + p.x * 1.7 - t * 2.2 + swell)
+                + sin(p.y * 8. - p.x * 1.3 + t * 2.6 + sin(p.x + t));
+   float waves = .4 * swell + .3 * ripple;
+
+   vec3 view = normalize(cameraPosition - vWorld);
+   float fresnel = .2 + .8 * pow(1. - max(view.y, 0.), 3.);
+   vec2 offset = vec2(.0035 * ripple, .012 * waves) * (1. - far * .6);
+   vec3 reflection = texture2DProj(tDiffuse, vMirror + vec4(offset * vMirror.w, 0., 0.)).rgb;
+
+   // Depth saturates before the edge of the height map so its square border never shows.
+   vec3 body = mix(mid, deep, smoothstep(.15, .9, depth));
+   body = mix(body, deep, far);
+   body = mix(shallow, body, smoothstep(.0, .6, depth + .03 * swell));
    float band = sin(9. * depth - 2.2 * t);
-   color += 0.05 * band * exp(-depth * 2.2) * (1. - far);
-   float d = depth + swell;
-   float foam = 1. - smoothstep(0.015, 0.075 + 0.03 * sin(2. * t + p.x), d);
-   float wave = 1. - smoothstep(0.0, 0.045, abs(d - 0.16 - 0.08 * sin(t * 1.1 + p.x * 0.3 + p.y * 0.2)));
-   foam += 0.55 * wave * smoothstep(-0.4, 0.6, sin(p.x * 1.3 + p.y * 1.7 + t * 1.4));
+   body += .045 * band * exp(-depth * 2.2) * (1. - far) * (.35 + .65 * day);
+
+   float reflect = clamp(fresnel * (.55 + .25 * night) + .12 * waves, 0., .95);
+   reflect *= smoothstep(.0, .35, depth);
+   vec3 color = mix(body, reflection, reflect);
+
+   // Glitter on the wave crests: cool by night, white-gold by day.
+   // Crest glitter only reads at a grazing angle (the cover shot); from the
+   // map camera it would look like rain, so it fades as the view steepens.
+   float graze = pow(1. - max(view.y, 0.), 2.5);
+   float sparkle = smoothstep(.68, .97, waves) * graze;
    vec2 q = vec2(p.x * .88 + p.y * .49, p.y * .88 - p.x * .49);
    float glint = sin(q.y * 4. + t * 1.3 + sin(q.x * .9 + t) * .6);
    float glow = sin(q.x * 2.4 + q.y + t) * .55 + sin(q.x * .8 - q.y * 3.1 - t) * .45;
-   float sparkle = smoothstep(.975, .999, glint) * smoothstep(.75, .98, glow) * (1. - far) * smoothstep(1.4, .2, depth);
-   color = mix(color, vec3(.9, 1., 1.), clamp(foam + .35 * sparkle, 0., 1.));
+   sparkle += smoothstep(.975, .999, glint) * smoothstep(.75, .98, glow) * (1. - far) * smoothstep(1.4, .2, depth) * .6;
+   color += vec3(.4, .65, 1.) * sparkle * (.12 + day * .3);
+   // A warm path on the water toward the low sun at dawn and dusk.
+   vec2 toSun = normalize(sunDir.xz);
+   float path = pow(max(dot(normalize(-view.xz + 1e-4), toSun), 0.), 40.);
+   color += vec3(.95, .5, .2) * twilight * path * (.25 + sparkle);
+
+   // Foam where the water meets the island, dimmer after dark.
+   float d = depth + .03 * swell;
+   float foam = 1. - smoothstep(.015, .075 + .03 * sin(2. * t + p.x), d);
+   float wave = 1. - smoothstep(.0, .045, abs(d - .16 - .08 * sin(t * 1.1 + p.x * .3 + p.y * .2)));
+   foam += .55 * wave * smoothstep(-.4, .6, sin(p.x * 1.3 + p.y * 1.7 + t * 1.4));
+   vec3 froth = mix(vec3(.32, .42, .6), vec3(.9, 1., 1.), day);
+   color = mix(color, froth, clamp(foam, 0., 1.) * (1. - far));
+
+   // Fade into the haze at the horizon so the sea meets the sky.
+   color = mix(color, horizon, smoothstep(60., 190., dist));
    gl_FragColor = vec4(color, 1.);
    #include <colorspace_fragment>
  }`;
 
-export function Ocean() {
-  const material = useRef<ShaderMaterial>(null!);
-  const uniforms = useMemo(
-    () => ({ time: { value: 0 }, heights: { value: heightMap }, sea: { value: SEA } }),
-    [],
+export function Ocean({ rich }: { rich: boolean }) {
+  const size = useThree((s) => s.size);
+  const dpr = useThree((s) => s.viewport.dpr);
+  const mirror = useMemo(() => {
+    const water = new Reflector(new PlaneGeometry(520, 520), {
+      textureWidth: 1,
+      textureHeight: 1,
+      multisample: rich ? 4 : 0,
+      clipBias: 0.003,
+    });
+    (water.material as ShaderMaterial).dispose();
+    water.material = new ShaderMaterial({
+      uniforms: {
+        tDiffuse: { value: water.getRenderTarget().texture },
+        textureMatrix: (water.material as ShaderMaterial).uniforms.textureMatrix,
+        time: { value: 0 },
+        heights: { value: heightMap },
+        sea: { value: SEA },
+        deep: sky.deep,
+        mid: sky.mid,
+        shallow: sky.shallow,
+        horizon: sky.horizon,
+        sun: sky.sun,
+        sunDir: sky.sunDir,
+        day: sky.day,
+        twilight: sky.twilight,
+        night: sky.night,
+      },
+      vertexShader: oceanVertex,
+      fragmentShader: oceanFragment,
+    });
+    water.position.y = SEA;
+    water.rotation.x = -Math.PI / 2;
+    return water;
+  }, [rich]);
+  useEffect(
+    () => () => {
+      mirror.geometry.dispose();
+      mirror.dispose();
+    },
+    [mirror],
   );
+  useEffect(() => {
+    const scale = Math.min(dpr, 1.5) * (rich ? 0.6 : 0.4);
+    mirror.getRenderTarget().setSize(Math.max(2, Math.round(size.width * scale)), Math.max(2, Math.round(size.height * scale)));
+  }, [mirror, size.width, size.height, dpr, rich]);
   useFrame((_, dt) => {
-    material.current.uniforms.time.value += Math.min(dt, 0.07);
+    (mirror.material as ShaderMaterial).uniforms.time.value += Math.min(dt, 0.07);
   });
-  return (
-    <mesh position={[0, SEA, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[180, 180]} />
-      <shaderMaterial ref={material} vertexShader={oceanVertex} fragmentShader={oceanFragment} uniforms={uniforms} />
-    </mesh>
-  );
+  return <primitive object={mirror} />;
 }
 
 const flowVertex = `
@@ -96,6 +177,7 @@ const flowVertex = `
 const flowFragment = `
  uniform float time;
  uniform float mode;
+ uniform float day;
  varying vec2 vUv;
  varying vec3 vWorld;
  void main(){
@@ -112,6 +194,7 @@ const flowFragment = `
    color = mix(color, vec3(.92, 1., 1.), edge * .55);
    float glint = smoothstep(.96, 1., sin(p.x * 7. + time * 2.) * sin(p.y * 6. - time * 1.7));
    color += glint * .5;
+   color *= mix(vec3(.24, .32, .55), vec3(1.), day);
    gl_FragColor = vec4(color, .86 - edge * .2);
    #include <colorspace_fragment>
  }`;
@@ -127,6 +210,7 @@ const noiseGlsl = `
 const fallFragment = `
  uniform float time;
  uniform float veil;
+ uniform float day;
  varying vec2 vUv;
  varying vec3 vWorld;
  ${noiseGlsl}
@@ -151,11 +235,12 @@ const fallFragment = `
      alpha = ragged * (streak * .5 + base * .35) * smoothstep(0., .25, y);
      c = vec3(.92, .98, 1.);
    }
-   gl_FragColor = vec4(c * 1.06, alpha);
+   gl_FragColor = vec4(c * 1.06 * mix(vec3(.36, .44, .66), vec3(1.), day), alpha);
    #include <colorspace_fragment>
  }`;
 const poolFragment = `
  uniform float time;
+ uniform float day;
  varying vec2 vUv;
  ${noiseGlsl}
  void main(){
@@ -165,7 +250,7 @@ const poolFragment = `
    float rings = smoothstep(.55, 1., sin(d * 16. - time * 4.5 + noise(vec2(a * 3., time)) * 2.));
    float froth = noise(vec2(a * 5. + time * .4, d * 6. - time * 1.8));
    float alpha = (1. - smoothstep(.55, 1., d)) * (.25 + rings * .35 + froth * .45) * (1. - d * .35);
-   gl_FragColor = vec4(vec3(.96, 1., 1.), alpha);
+   gl_FragColor = vec4(vec3(.96, 1., 1.) * mix(vec3(.4, .48, .7), vec3(1.), day), alpha);
    #include <colorspace_fragment>
  }`;
 
@@ -265,6 +350,7 @@ const mistVertex = `
    gl_Position = projectionMatrix * mv;
  }`;
 const mistFragment = `
+ uniform float day;
  varying float vAlpha;
  varying float vSeed;
  void main(){
@@ -272,7 +358,7 @@ const mistFragment = `
    float d = length(q) * 2.;
    float lump = .5 + .5 * sin(atan(q.y, q.x) * 3. + vSeed * 30.) * .35;
    float a = (1. - smoothstep(.15 + lump * .3, 1., d)) * vAlpha;
-   gl_FragColor = vec4(vec3(.95, .98, 1.), a);
+   gl_FragColor = vec4(vec3(.95, .98, 1.) * mix(vec3(.4, .48, .7), vec3(1.), day), a);
    #include <colorspace_fragment>
  }`;
 // Droplets thrown up from the impact.
@@ -301,13 +387,13 @@ const sprayFragment = `
  }`;
 
 export function WaterFeatures() {
-  const uniforms = useMemo(() => ({ time: { value: 0 }, mode: { value: 0 } }), []);
-  const disc = useMemo(() => ({ time: uniforms.time, mode: { value: 1 } }), [uniforms]);
-  const fall = useMemo(() => ({ time: uniforms.time, veil: { value: 0 } }), [uniforms]);
-  const veil = useMemo(() => ({ time: uniforms.time, veil: { value: 1 } }), [uniforms]);
+  const uniforms = useMemo(() => ({ time: { value: 0 }, mode: { value: 0 }, day: sky.day }), []);
+  const disc = useMemo(() => ({ time: uniforms.time, mode: { value: 1 }, day: sky.day }), [uniforms]);
+  const fall = useMemo(() => ({ time: uniforms.time, veil: { value: 0 }, day: sky.day }), [uniforms]);
+  const veil = useMemo(() => ({ time: uniforms.time, veil: { value: 1 }, day: sky.day }), [uniforms]);
   const mist = useMemo(() => {
     const d = new Vector3(stream[1][0] - fallBottom[0], 0, stream[1][1] - fallBottom[2]).normalize();
-    return { time: uniforms.time, scale: { value: 300 }, drift: { value: [d.x, d.z] } };
+    return { time: uniforms.time, scale: { value: 300 }, drift: { value: [d.x, d.z] }, day: sky.day };
   }, [uniforms]);
   const geometries = useMemo(() => {
     const streamPts = stream.map(([x, z]) => new Vector3(x, 0, z));

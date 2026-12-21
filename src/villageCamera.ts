@@ -65,6 +65,24 @@ export function overviewPose(aspect: number, out: Pose) {
   return out;
 }
 
+// The homepage cover: low over the water on the overview's own bearing, so
+// stepping into the world is one smooth crane up and over the shore.
+const heroDir = new Vector3();
+export function heroPose(aspect: number, out: Pose, time = 0) {
+  const tanV = Math.tan(MathUtils.degToRad(FOV / 2));
+  const tanH = tanV * aspect;
+  // Fit the island to about two thirds of the width (cropping it on phones).
+  // The camera skims the water, so the village rises off the horizon in the
+  // top third and the lower part of the cover is open lake behind the name.
+  const D = Math.min(52, Math.max(40, 34 / (0.6 * 2 * tanH)));
+  const drift = 0.045 * Math.sin(time * 0.06);
+  heroDir.set(Math.sin(azimuth + drift), 0, Math.cos(azimuth + drift));
+  out.pos.copy(heroDir).multiplyScalar(D);
+  out.pos.y = 2.6 + 0.012 * D + 0.15 * Math.sin(time * 0.21);
+  out.target.set(0, out.pos.y - D * Math.tan(MathUtils.degToRad(aspect < 1.6 ? 4.6 : 6)), 0);
+  return out;
+}
+
 export function followPose(player: Vector3, aspect: number, out: Pose) {
   out.target.set(player.x, player.y + 0.7, player.z);
   const dist = 18.5 * Math.pow(Math.max(1, 1.3 / aspect), 0.75);

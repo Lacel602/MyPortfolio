@@ -530,6 +530,8 @@ export const bushes: { x: number; y: number; z: number; s: number; rot: number }
 export const tufts: { x: number; y: number; z: number; s: number; rot: number; tint: number }[] = [];
 export const flowers: { x: number; y: number; z: number; color: string }[] = [];
 const lampSpots: P2[] = [];
+/** Lantern glass of every street lamp, with the ground height under it. */
+export const lamps: { x: number; y: number; z: number; ground: number }[] = [];
 const rand = random(7);
 
 function lamp(b: Builder, glow: Builder, x: number, z: number, y = groundAt(x, z), arm = false) {
@@ -551,6 +553,7 @@ function lamp(b: Builder, glow: Builder, x: number, z: number, y = groundAt(x, z
   b.ball([lx, ly + 0.36, lz], [0.04, 0.04, 0.04], palette.iron, undefined, [6, 4]);
   glow.box([lx, ly, lz], [0.17, 0.24, 0.17], "#ffd27a");
   halos.push({ x: lx, y: ly, z: lz, color: "#ffb35c", size: 1.5, flicker: 0.12 });
+  lamps.push({ x: lx, y: ly, z: lz, ground: y });
   obstacles.push({ x, z, r: 0.18 });
   lampSpots.push([x, z]);
 }

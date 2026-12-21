@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -8,6 +8,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useNavigate,
   useSearchParams,
 } from "react-router-dom";
 import {
@@ -36,6 +37,7 @@ import {
 } from "./shared";
 import Detail from "./Detail";
 import World from "./World";
+import Stage, { travel, useStageSlot } from "./Stage";
 import "./style.css";
 const sections = [
   ["projects", "Projects"],
@@ -47,6 +49,7 @@ const sections = [
 
 function Header() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
   const world = location.pathname === "/world";
   const current = location.hash.slice(1) || location.pathname.split("/")[1];
@@ -123,7 +126,21 @@ function Header() {
               ? undefined
               : { from: location.pathname + location.search + location.hash }
           }
-          onClick={() => setMenu(false)}
+          onClick={(event) => {
+            setMenu(false);
+            if (event.button || event.metaKey || event.ctrlKey) return;
+            event.preventDefault();
+            const to = world ? back : "/world" + (room ? "?room=" + room : "");
+            travel(() =>
+              navigate(to, {
+                state: world
+                  ? undefined
+                  : {
+                      from: location.pathname + location.search + location.hash,
+                    },
+              }),
+            );
+          }}
         >
           <span aria-hidden="true">{world ? "←" : "◈"}</span>{" "}
           {world ? "Engineering Lab" : "Explore World"}
@@ -327,31 +344,25 @@ function featured(entries: Entry[]) {
 }
 
 function Profile() {
-  const cover = useRef<HTMLDivElement>(null);
   const cv = asset(profile.cv);
-  useEffect(() => {
-    const element = cover.current!;
-    const image = element.querySelector("img")!;
-    let disposed = false;
-    let stop: (() => void) | undefined;
-    Promise.all([import("./lake"), image.decode()])
-      .then(([{ mountLake }]) => {
-        if (!disposed) stop = mountLake(element, image);
-      })
-      .catch(() => {
-        // The panorama remains visible if WebGL or its bundle is unavailable.
-      });
-    return () => {
-      disposed = true;
-      stop?.();
-    };
-  }, []);
+  const slot = useStageSlot("hero");
+  const navigate = useNavigate();
+  // Clouds roll over the page; the village carries on into the world.
+  const explore = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey)
+      return;
+    event.preventDefault();
+    travel(() => navigate("/world", { state: { from: "/" } }));
+  };
   return (
     <section className="profile">
-      <div className="lake" ref={cover} aria-hidden="true">
-        <img src="/home/lake.webp" alt="" fetchPriority="high" />
-      </div>
-      <Link className="button explore" to="/world" state={{ from: "/" }}>
+      <div className="lake" ref={slot} aria-hidden="true" />
+      <Link
+        className="button explore"
+        to="/world"
+        state={{ from: "/" }}
+        onClick={explore}
+      >
         <Icon name="gameplay" size={24} /> Explore World
         <span>3D</span>
       </Link>
@@ -569,7 +580,8 @@ function App() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      {pathname !== "/" && <Header />}
+      {pathname !== "/" && pathname !== "/world" && <Header />}
+      <Stage />
       {showDrafts && <div className="draft">Local draft preview</div>}
       <Routes>
         <Route index element={<Home />} />
@@ -586,7 +598,7 @@ function App() {
         <Route path="/world" element={<World />} />
         <Route path="*" element={<Missing />} />
       </Routes>
-      <footer>
+      <footer hidden={pathname === "/world"}>
         <div className="shell footer">
           <Link className="wordmark" to="/">
             <span className="mark">L</span> LACEL
