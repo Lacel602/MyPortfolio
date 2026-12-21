@@ -6,6 +6,7 @@ import {
   BufferGeometry,
   Color,
   Float32BufferAttribute,
+  Group,
   NormalBlending,
   PerspectiveCamera,
   Points,
@@ -50,7 +51,6 @@ const haloFragment = `
 
 // Soft additive halos that stand in for bloom around lamps, windows and crystals.
 export function Halos({ glows, boost = 0.85 }: { glows: Glow[]; boost?: number }) {
-  const material = useRef<ShaderMaterial>(null!);
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
     const pos: number[] = [],
@@ -81,7 +81,7 @@ export function Halos({ glows, boost = 0.85 }: { glows: Glow[]; boost?: number }
   return (
     <points geometry={geometry} frustumCulled={false} renderOrder={5}>
       <shaderMaterial
-        ref={material}
+        ref={shareUniforms(uniforms)}
         vertexShader={haloVertex}
         fragmentShader={haloFragment}
         uniforms={uniforms}
@@ -137,7 +137,7 @@ export function Smoke({ sources }: { sources: [number, number, number][] }) {
       <shaderMaterial
         vertexShader={smokeVertex}
         fragmentShader={smokeFragment}
-        uniforms={uniforms}
+        uniforms={uniforms} ref={shareUniforms(uniforms)}
         transparent
         depthWrite={false}
         blending={NormalBlending}
@@ -202,7 +202,7 @@ export function Motes({
       <shaderMaterial
         vertexShader={moteVertex}
         fragmentShader={moteFragment}
-        uniforms={uniforms}
+        uniforms={uniforms} ref={shareUniforms(uniforms)}
         transparent
         depthWrite={false}
         blending={AdditiveBlending}
@@ -210,6 +210,182 @@ export function Motes({
     </points>
   );
 }
+
+/* --------------------------- Door light burst -------------------------- *
+ * Built in the door's own frame: origin at the bottom centre of the opening,
+ * +z pointing out of the doorway. `open` (0..1) drives everything.
+ * ---------------------------------------------------------------------- */
+const rayVertex = `
+ attribute vec3 ray;
+ varying vec3 vRay;
+ void main(){
+   vRay = ray;
+   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+ }`;
+const rayFragment = `
+ uniform float time;
+ uniform float open;
+ uniform vec3 tint;
+ varying vec3 vRay;
+ void main(){
+   float along = vRay.x, across = vRay.y, seed = vRay.z;
+   float beat = .55 + .45 * sin(time * (1.3 + seed * 1.7) + seed * 30.);
+   float a = pow(1. - along, 1.6) * (1. - across * across) * beat * open;
+   a *= smoothstep(0., .08, along);
+   gl_FragColor = vec4(tint * (1.4 + (1. - along) * 1.2), a * .55);
+   #include <colorspace_fragment>
+ }`;
+const spillFragment = `
+ uniform float open;
+ uniform vec3 tint;
+ varying vec3 vRay;
+ void main(){
+   float a = pow(1. - vRay.x, 1.4) * (1. - vRay.y * vRay.y) * open;
+   gl_FragColor = vec4(tint * 1.6, a * .5);
+   #include <colorspace_fragment>
+ }`;
+const orbVertex = `
+ uniform float time;
+ uniform float open;
+ uniform float scale;
+ uniform vec2 door;
+ attribute float seed;
+ varying float vAlpha;
+ void main(){
+   float life = fract(time * (.22 + seed * .22) + seed * 9.);
+   float side = fract(seed * 37.) - .5;
+   vec3 p = vec3(side * door.x, .1 + fract(seed * 71.) * door.y, 0.);
+   p += vec3(sin(life * 6. + seed * 20.) * .18 + side * life * 1.2, life * .9, life * (1.4 + fract(seed * 13.) * 1.2));
+   vAlpha = sin(life * 3.14159) * open;
+   vec4 mv = modelViewMatrix * vec4(p, 1.);
+   gl_PointSize = (.07 + fract(seed * 5.) * .09) * (1. - life * .4) * scale / -mv.z;
+   gl_Position = projectionMatrix * mv;
+ }`;
+const orbFragment = `
+ uniform vec3 tint;
+ varying float vAlpha;
+ void main(){
+   float d = length(gl_PointCoord - .5) * 2.;
+   float a = (pow(max(1. - d, 0.), 2.) + smoothstep(.35, 0., d)) * vAlpha;
+   gl_FragColor = vec4(mix(tint, vec3(1.), smoothstep(.4, 0., d)) * 1.5, a);
+   #include <colorspace_fragment>
+ }`;
+function burstGeometry(w: number, h: number) {
+  const pos: number[] = [],
+    ray: number[] = [];
+  const cy = h * 0.55;
+  const quad = (a: number[], b: number[], c: number[], d: number[], ra: number[], rb: number[], rc: number[], rd: number[]) => {
+    pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    ray.push(...ra, ...rb, ...rc, ...ra, ...rc, ...rd);
+  };
+  // Sunburst streaks in the door plane, fanning out over the top and sides.
+  const count = 13;
+  for (let k = 0; k < count; k++) {
+    const seed = (k * 0.618) % 1;
+    const ang = -1.75 + (3.5 * (k + 0.5)) / count + (seed - 0.5) * 0.12;
+    const len = 1.5 + seed * 1.6;
+    const r0 = 0.25;
+    const dx = Math.sin(ang),
+      dy = Math.cos(ang);
+    const nx = -dy,
+      ny = dx;
+    const w0 = 0.05,
+      w1 = 0.16 + seed * 0.2;
+    const z = 0.05 + seed * 0.05;
+    const p = (r: number, s: number, wd: number) => [dx * r + nx * s * wd, cy + dy * r + ny * s * wd, z];
+    quad(p(r0, -1, w0), p(r0, 1, w0), p(r0 + len, 1, w1), p(r0 + len, -1, w1), [0, -1, seed], [0, 1, seed], [1, 1, seed], [1, -1, seed]);
+  }
+  // Beams that pour out of the doorway towards the viewer.
+  for (let k = 0; k < 5; k++) {
+    const seed = (k * 0.37 + 0.2) % 1;
+    const x = (k / 4 - 0.5) * w * 0.8;
+    const len = 2.2 + seed * 1.2;
+    const spread = 0.35 + seed * 0.3;
+    const y0 = 0.15 + seed * (h - 0.3);
+    quad(
+      [x - 0.08, y0, 0.02],
+      [x + 0.08, y0, 0.02],
+      [x * (1 + spread) + 0.3, y0 + 0.25, len],
+      [x * (1 + spread) - 0.3, y0 + 0.25, len],
+      [0, -1, seed],
+      [0, 1, seed],
+      [1, 1, seed],
+      [1, -1, seed],
+    );
+  }
+  const rays = new BufferGeometry();
+  rays.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  rays.setAttribute("ray", new Float32BufferAttribute(ray, 3));
+  // A warm pool of light on the ground in front of the door.
+  const spill = new BufferGeometry();
+  const sp = [
+    [-w / 2, 0.03, 0.05],
+    [w / 2, 0.03, 0.05],
+    [w * 1.3, 0.03, 2.2],
+    [-w * 1.3, 0.03, 2.2],
+  ];
+  spill.setAttribute("position", new Float32BufferAttribute([...sp[0], ...sp[2], ...sp[1], ...sp[0], ...sp[3], ...sp[2]], 3));
+  spill.setAttribute("ray", new Float32BufferAttribute([0, -1, 0, 1, 1, 0, 0, 1, 0, 0, -1, 0, 1, -1, 0, 1, 1, 0], 3));
+  const orbs = new BufferGeometry();
+  const n = 22;
+  orbs.setAttribute("position", new Float32BufferAttribute(new Float32Array(n * 3), 3));
+  orbs.setAttribute("seed", new Float32BufferAttribute(Array.from({ length: n }, (_, i) => (i * 0.754877) % 1), 1));
+  return { rays, spill, orbs };
+}
+
+export function LightBurst({
+  width,
+  height,
+  open,
+  color = "#ffc46b",
+}: {
+  width: number;
+  height: number;
+  open: () => number;
+  color?: string;
+}) {
+  const geometry = useMemo(() => burstGeometry(width, height), [width, height]);
+  const uniforms = useMemo(
+    () => ({
+      time: { value: 0 },
+      open: { value: 0 },
+      scale: { value: 400 },
+      tint: { value: new Color(color) },
+      door: { value: [width, height] },
+    }),
+    [color, width, height],
+  );
+  const group = useRef<Group>(null!);
+  useFrame(({ size, camera }, dt) => {
+    uniforms.time.value += dt;
+    uniforms.scale.value = pixelScale(size.height, camera);
+    const o = open();
+    uniforms.open.value += (o - uniforms.open.value) * (1 - Math.exp(-6 * dt));
+    group.current.visible = uniforms.open.value > 0.01;
+  });
+  const common = { uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false };
+  return (
+    <group ref={group}>
+      <mesh geometry={geometry.rays} renderOrder={6} frustumCulled={false}>
+        <shaderMaterial vertexShader={rayVertex} fragmentShader={rayFragment} side={2} {...common} ref={shareUniforms(uniforms)} />
+      </mesh>
+      <mesh geometry={geometry.spill} renderOrder={6} frustumCulled={false}>
+        <shaderMaterial vertexShader={rayVertex} fragmentShader={spillFragment} side={2} {...common} ref={shareUniforms(uniforms)} />
+      </mesh>
+      <points geometry={geometry.orbs} renderOrder={7} frustumCulled={false}>
+        <shaderMaterial vertexShader={orbVertex} fragmentShader={orbFragment} {...common} ref={shareUniforms(uniforms)} />
+      </points>
+    </group>
+  );
+}
+
+
+/** react-three-fiber 9 copies a `uniforms` prop into fresh objects, so the
+ * memoised uniforms a component animates would never reach the GPU. Use as
+ * `ref={shareUniforms(uniforms)}` to hand the material the very same objects. */
+export const shareUniforms = (uniforms: Record<string, { value: unknown }>) => (material: ShaderMaterial | null) => {
+  if (material) material.uniforms = uniforms as ShaderMaterial["uniforms"];
+};
 
 // Landing dust: a small CPU-driven particle pool.
 export type DustHandle = { puff: (x: number, y: number, z: number, strength: number, tint?: string) => void };
@@ -294,7 +470,7 @@ export const Dust = forwardRef<DustHandle>(function Dust(_, ref) {
       <shaderMaterial
         vertexShader={dustVertex}
         fragmentShader={dustFragment}
-        uniforms={uniforms}
+        uniforms={uniforms} ref={shareUniforms(uniforms)}
         transparent
         depthWrite={false}
       />

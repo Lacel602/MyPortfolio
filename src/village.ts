@@ -1,6 +1,8 @@
 import {
   CanvasTexture,
+  CylinderGeometry,
   DodecahedronGeometry,
+  SphereGeometry,
   Color,
   DataTexture,
   LinearFilter,
@@ -66,15 +68,17 @@ function polyline(px: number, pz: number, pts: P2[]) {
 }
 
 /* ----------------------------- Layout ------------------------------ */
-export const DOOR_Z = [1.64, 1.44, 1.74, 1.52, 1.7, 1.58];
-export const houseRadius = [1.85, 1.95, 1.9, 2.05, 1.9, 1.85];
-const siteDefs = [
+export const DOOR_Z = [1.7, 1.52, 1.8, 1.58, 1.74, 0.85];
+export const houseRadius = [1.85, 1.95, 1.9, 2.05, 1.9, 0];
+type SiteDef = { u: number; v: number; a: number; color: string; water?: boolean; front?: P2 };
+const siteDefs: SiteDef[] = [
   { u: -8.4, v: 0.2, a: 0.75, color: "#f45144" }, // Studio: windmill on the terrace
   { u: 2.0, v: 8.0, a: -0.2, color: "#4275ed" }, // Optimization: clock tower
   { u: -4.0, v: 7.4, a: 0.3, color: "#a760d7" }, // Rendering: observatory
   { u: 9.0, v: 1.9, a: -0.6, color: "#1dac96" }, // Physics: lodge past the bridge
   { u: -4.4, v: -5.4, a: 0.9, color: "#f79722" }, // LiveOps: market hall
-  { u: 4.0, v: -6.0, a: -0.9, color: "#ea538b" }, // Contact: mushroom cottage
+  // Contact: a sloop moored alongside the pier; the slime boards from the pier.
+  { u: 10.4, v: -8.45, a: 0, color: "#ea538b", water: true, front: [9.8, -7.0] },
 ];
 const plateauEdge = (u: number) =>
   4.3 + 0.55 * Math.sin(0.55 * u + 1) + 0.25 * Math.sin(1.3 * u);
@@ -92,9 +96,12 @@ export const sites = siteDefs.map((s, i) => {
   const fx = fu * CA - fv * SA,
     fz = -fu * SA - fv * CA;
   const yaw = Math.atan2(fx, fz);
-  const base = Math.round(tierAt(s.u, s.v));
+  const base = s.water ? SEA : Math.round(tierAt(s.u, s.v));
   const doorX = x + fx * DOOR_Z[i],
     doorZ = z + fz * DOOR_Z[i];
+  const frontU = s.front ? s.front[0] : s.u + fu * (DOOR_Z[i] + 0.9),
+    frontV = s.front ? s.front[1] : s.v + fv * (DOOR_Z[i] + 0.9);
+  const [frontX, frontZ] = toWorld(frontU, frontV);
   return {
     ...s,
     x,
@@ -105,10 +112,10 @@ export const sites = siteDefs.map((s, i) => {
     base,
     doorX,
     doorZ,
-    frontX: doorX + fx * 1.0,
-    frontZ: doorZ + fz * 1.0,
-    frontU: s.u + fu * (DOOR_Z[i] + 0.9),
-    frontV: s.v + fv * (DOOR_Z[i] + 0.9),
+    frontX,
+    frontZ,
+    frontU,
+    frontV,
   };
 });
 const front = (i: number): P2 => [sites[i].frontU, sites[i].frontV];
@@ -133,7 +140,7 @@ export const stream = ([
   [6.6, -0.9],
   [8.0, -2.4],
   [10.1, -3.6],
-  [12.6, -5.0],
+  [11.6, -4.6],
 ] as P2[]).map(W);
 export const channel = ([
   [4.8, 5.9],
@@ -160,18 +167,20 @@ export const bridge = (() => {
     yaw: Math.atan2(b[0] - a[0], b[1] - a[1]),
   };
 })();
-const dock = { u: 0.6, half: 0.62, v0: -12.4, v1: -8.6, y: 0.12 };
+// The pier runs along screen-right (u) out to sea at the 4:30 side of the island.
+export const pier = { v: -7.0, half: 0.62, u0: 6.4, u1: 13.4, y: 0.12 };
+// Where the fishing boat ties up: the far side of the pier head, bow toward land.
 export const berth = (() => {
-  const [x, z] = toWorld(dock.u + dock.half + 0.72, -11.5);
-  const [dx, dz] = toWorld(0, -1);
+  const [x, z] = toWorld(13.0, pier.v + pier.half + 0.82);
+  const [dx, dz] = toWorld(-1, 0);
   return { x, z, yaw: Math.atan2(dx, dz) };
 })();
 
 const plaza = { c: W([0, -0.6]), r: 2.3 };
 const pathDefs: P2[][] = [
-  [[0.1, -2.6], [0.3, -5.5], [0.5, -7.6], [0.6, -8.9]],
+  [[0.1, -2.6], [0.3, -5.5], [0.5, -7.6], [0.6, -8.6]],
   [[0.3, -6.2], [-1.2, -6.9], front(4)],
-  [[0.4, -6.6], [1.3, -7.4], front(5)],
+  [[0.4, -6.6], [2.6, -7.35], [4.8, -7.3], [pier.u0 + 0.3, pier.v]],
   [[-0.5, 1.5], [-0.6, 2.9], [-0.6, 5.7], [0.4, 5.9], front(1)],
   [[-0.6, 5.7], [-1.9, 5.25], front(2)],
   [[-2.0, -1.1], [-3.4, -1.5], [-6.5, -0.7], front(0)],
@@ -209,6 +218,7 @@ export function height(x: number, z: number) {
     if (m > 0) h += (r.ha + (r.hb - r.ha) * t - h) * m;
   }
   for (const s of sites) {
+    if (s.water) continue;
     const m = 1 - smooth(2.05, 2.75, Math.hypot(x - s.x, z - s.z));
     if (m > 0) h += (s.base - h) * m;
   }
@@ -249,19 +259,17 @@ export function bridgeAt(x: number, z: number) {
 }
 function dockAt(x: number, z: number) {
   const [u, v] = toView(x, z);
-  return Math.abs(u - dock.u) < dock.half - 0.12 && v > dock.v0 + 0.2 && v < dock.v1 + 0.3
-    ? dock.y
+  return Math.abs(v - pier.v) < pier.half - 0.12 && u > pier.u0 + 0.05 && u < pier.u1 - 0.15
+    ? pier.y
     : null;
 }
 export function groundAt(x: number, z: number) {
   return bridgeAt(x, z) ?? dockAt(x, z) ?? height(x, z);
 }
 
-export const obstacles: { x: number; z: number; r: number }[] = sites.map((s, i) => ({
-  x: s.x,
-  z: s.z,
-  r: houseRadius[i],
-}));
+export const obstacles: { x: number; z: number; r: number }[] = sites
+  .filter((s) => !s.water)
+  .map((s, i) => ({ x: s.x, z: s.z, r: houseRadius[i] }));
 obstacles.push({ x: plaza.c[0], z: plaza.c[1], r: 0.72 });
 const BODY = 0.42;
 function clear(x: number, z: number) {
@@ -710,38 +718,53 @@ function buildDecor() {
     lamp(props, glow, p2[0], p2[2]);
   }
 
-  // Dock with moorings and cargo.
+  // Pier along screen-right, with a T-head, moorings, lamps and cargo.
   {
-    const yaw = Math.atan2(...(toWorld(0, -1) as P2));
-    for (let v = dock.v1 + 0.2; v > dock.v0 - 0.01; v -= 0.24) {
-      const [x, z] = toWorld(dock.u, v);
-      props.box([x, dock.y - 0.03, z], [dock.half * 2, 0.07, 0.21], shade(palette.woodLight, Math.round(v * 4) % 2 ? 0.04 : -0.03), [0, yaw, 0]);
-    }
-    for (let v = dock.v1; v >= dock.v0 - 0.01; v -= 0.95)
-      for (const side of [-1, 1]) {
-        const [x, z] = toWorld(dock.u + side * (dock.half - 0.05), v);
-        props.cyl([x, -0.4, z], 0.08, 0.09, 1.3, palette.timber, 7);
-        if (v < dock.v1 - 1.5) props.ball([x, 0.27, z], [0.09, 0.05, 0.09], palette.timber);
-      }
+    const yaw = Math.atan2(...(toWorld(1, 0) as P2));
+    const at = (u: number, v: number, y: number): V3 => {
+      const [x, z] = toWorld(u, v);
+      return [x, y, z];
+    };
+    for (let u = pier.u0 + 0.12, k = 0; u < pier.u1; u += 0.24, k++)
+      props.box(at(u, pier.v, pier.y - 0.03), [pier.half * 2, 0.07, 0.21], shade(palette.woodLight, k % 2 ? 0.04 : -0.03), [0, yaw, 0]);
+    // T-head across the end of the pier.
+    const head = pier.u1 - 0.75;
+    for (let v = pier.v - 1.5; v < pier.v + 1.5; v += 0.24)
+      if (Math.abs(v - pier.v) > pier.half - 0.05)
+        props.box(at(head, v, pier.y - 0.03), [1.3, 0.07, 0.21], shade(palette.woodLight, Math.round(v * 4) % 2 ? 0.04 : -0.03), [0, yaw + Math.PI / 2, 0]);
     for (const side of [-1, 1]) {
-      const [x, z] = toWorld(dock.u + side * (dock.half - 0.02), (dock.v0 + dock.v1) / 2);
-      props.box([x, dock.y - 0.1, z], [0.08, 0.1, dock.v1 - dock.v0], palette.timber, [0, yaw, 0]);
+      props.box(at((pier.u0 + pier.u1) / 2, pier.v + side * (pier.half - 0.02), pier.y - 0.1), [0.08, 0.1, pier.u1 - pier.u0], palette.timber, [0, yaw, 0]);
+      for (let u = pier.u0 + 0.9; u <= pier.u1 - 0.2; u += 1.05) {
+        const [x, y, z] = at(u, pier.v + side * (pier.half - 0.05), 0);
+        props.cyl([x, -0.38, z], 0.08, 0.09, 1.3, palette.timber, 7);
+        props.ball([x, 0.27, z], [0.09, 0.05, 0.09], palette.timber);
+      }
+      for (const dv of [0.9, 1.45]) {
+        const [x, , z] = at(head + side * 0.55, pier.v + side * dv, 0);
+        props.cyl([x, -0.38, z], 0.08, 0.09, 1.3, palette.timber, 7);
+      }
     }
-    const [bx, bz] = toWorld(dock.u + dock.half - 0.12, dock.v0 + 0.9);
-    props.cyl([bx, dock.y + 0.14, bz], 0.07, 0.09, 0.26, palette.iron, 8);
-    props.torus([bx, dock.y + 0.06, bz], 0.16, 0.04, "#d8c08a", Math.PI * 2, [Math.PI / 2, 0, 0], [5, 12]);
-    const [lx, lz] = toWorld(dock.u - dock.half + 0.12, dock.v0 + 0.35);
-    lamp(props, glow, lx, lz, dock.y, true);
+    // Bollards with rope, and a gangplank to the sloop.
+    for (const u of [9.0, 11.6]) {
+      const p = at(u, pier.v - pier.half + 0.14, pier.y + 0.14);
+      props.cyl(p, 0.07, 0.09, 0.26, palette.iron, 8);
+      props.torus([p[0], pier.y + 0.06, p[2]], 0.15, 0.035, "#d8c08a", Math.PI * 2, [Math.PI / 2, 0, 0], [5, 12]);
+    }
+    props.box(at(9.8, pier.v - pier.half - 0.35, pier.y + 0.12), [0.5, 0.05, 0.78], palette.woodLight, [0.32, yaw + Math.PI / 2, 0]);
+    lamp(props, glow, ...(toWorld(pier.u0 + 0.35, pier.v + pier.half + 0.3) as P2));
+    const [lx, lz] = toWorld(head + 0.4, pier.v + 1.3);
+    lamp(props, glow, lx, lz, pier.y, true);
     const cargo: [number, number, string][] = [
-      [-0.6, -8.2, "crate"],
-      [-0.95, -8.6, "barrel"],
-      [-0.7, -8.95, "barrel"],
-      [1.75, -8.3, "crate"],
-      [1.9, -8.75, "crate"],
+      [5.9, -8.0, "crate"],
+      [5.5, -8.45, "barrel"],
+      [6.2, -8.5, "barrel"],
+      [5.6, -5.9, "crate"],
+      [5.95, -6.25, "crate"],
+      [10.9, -6.62, "barrel"],
     ];
     for (const [u, v, kind] of cargo) {
       const [x, z] = toWorld(u, v);
-      const y = height(x, z);
+      const y = groundAt(x, z);
       if (kind === "crate") {
         props.box([x, y + 0.22, z], [0.44, 0.44, 0.44], palette.woodLight, [0, rand(), 0]);
         props.box([x, y + 0.22, z], [0.47, 0.08, 0.47], palette.wood, [0, rand(), 0]);
@@ -750,6 +773,31 @@ function buildDecor() {
         for (const ry of [0.1, 0.44]) props.torus([x, y + ry, z], 0.2, 0.02, palette.iron, Math.PI * 2, [Math.PI / 2, 0, 0], [4, 12]);
       }
       obstacles.push({ x, z, r: 0.25 });
+    }
+    // Mailbox at the head of the pier: this is the contact desk.
+    {
+      const [x, z] = toWorld(pier.u0 - 0.2, pier.v - 1.05);
+      const y = height(x, z);
+      const P = frameAt([x, y, z], yaw - Math.PI / 2);
+      const rot: V3 = [0, yaw - Math.PI / 2, 0];
+      props.box(P(0, 0.5, 0), [0.08, 1.0, 0.08], palette.wood, rot);
+      props.box(P(0, 1.08, 0), [0.3, 0.22, 0.44], "#ea538b", rot);
+      props.push(new CylinderGeometry(0.15, 0.15, 0.44, 12), P(0, 1.19, 0), "#ea538b", [Math.PI / 2, yaw - Math.PI / 2, 0]);
+      props.box(P(0.17, 1.22, -0.05), [0.02, 0.22, 0.05], "#ffd23f", rot);
+      props.box(P(0.17, 1.33, 0.02), [0.02, 0.07, 0.16], "#ffd23f", rot);
+      obstacles.push({ x, z, r: 0.2 });
+    }
+    // A rowboat pulled up on the cove beach.
+    {
+      const [x, z] = toWorld(0.7, -9.5);
+      const y = height(x, z);
+      const ryaw = Math.atan2(...(toWorld(1, -0.35) as P2));
+      props.push(new SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.42, 0.3, 1.05), [x, y + 0.3, z], "#3c7be0", [0.08, ryaw, 0.1]);
+      props.push(new SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.36, 0.22, 0.95), [x, y + 0.33, z], "#c98d58", [0.08, ryaw, 0.1]);
+      const P = frameAt([x, y, z], ryaw);
+      props.box(P(0, 0.3, 0.1), [0.7, 0.04, 0.16], palette.wood, [0, ryaw, 0.1]);
+      props.cyl(P(0.6, 0.08, 0.2), 0.025, 0.025, 1.2, palette.wood, 5, [Math.PI / 2, ryaw + 0.4, 0]);
+      obstacles.push({ x, z, r: 0.55 });
     }
   }
 
@@ -838,7 +886,8 @@ function buildDecor() {
     if (ramps.some((r) => segment(x, z, r.ax, r.az, r.bx, r.bz).d < r.w / 2 + 0.5)) return true;
     if (lampSpots.some(([lx, lz]) => Math.hypot(lx - x, lz - z) < 0.8)) return true;
     const [u, v] = toView(x, z);
-    if (Math.abs(u - dock.u) < 2.2 && v < -7.6) return true;
+    if (Math.abs(u - 0.6) < 2.0 && v < -7.8) return true;
+    if (Math.abs(v - pier.v) < 1.9 && u > pier.u0 - 1.6) return true;
     return Math.hypot(x - bridge.a[0], z - bridge.a[1]) < 1.4 || Math.hypot(x - bridge.b[0], z - bridge.b[1]) < 1.4;
   };
   for (let attempt = 0; attempt < 2600 && trees.length < 58; attempt++) {

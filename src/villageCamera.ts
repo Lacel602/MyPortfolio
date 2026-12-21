@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
-import { coast, sites, toWorld } from "./village";
+import { berth, coast, pier, sites, toWorld } from "./village";
 import { houses, houseToWorld } from "./buildings";
 
 export const FOV = 30;
@@ -21,10 +21,14 @@ for (let k = 0; k < 48; k++) {
   fitPoints.push(new Vector3(Math.sin(a) * r, 0.1, Math.cos(a) * r));
 }
 houses.forEach((h, i) => fitPoints.push(new Vector3(...houseToWorld(i, [0, h.top, 0]))));
-{
-  const [x, z] = toWorld(1.9, -12.6);
+for (const [u, v] of [
+  [pier.u1 + 0.2, pier.v - 1.5],
+  [12.8, -9.3],
+] as [number, number][]) {
+  const [x, z] = toWorld(u, v);
   fitPoints.push(new Vector3(x, 0, z));
 }
+fitPoints.push(new Vector3(berth.x, 0, berth.z));
 const d = new Vector3();
 export function overviewPose(aspect: number, out: Pose) {
   const tanV = Math.tan(MathUtils.degToRad(FOV / 2)) * 0.9;
@@ -74,13 +78,24 @@ export function doorPoses(i: number) {
   const site = sites[i];
   const h = houses[i];
   const n = new Vector3(site.fx, 0, site.fz).normalize();
-  const door = new Vector3(...houseToWorld(i, [0, h.doorH * 0.55, h.doorZ]));
+  const door = new Vector3(...houseToWorld(i, [0, h.sill + h.doorH * 0.55, h.doorZ]));
+  if (h.ship) {
+    // Broadside on, low over the water, then a push in toward the hull.
+    const mid = new Vector3(...houseToWorld(i, [0, 1.6, 0]));
+    return {
+      door,
+      normal: n,
+      far: { pos: mid.clone().addScaledVector(n, 9.5).add(new Vector3(0, 1.4, 0)), target: mid.clone().add(new Vector3(0, -0.1, 0)) },
+      near: { pos: mid.clone().addScaledVector(n, 3.2).add(new Vector3(0, -0.2, 0)), target: mid.clone().addScaledVector(n, -2).add(new Vector3(0, -0.4, 0)) },
+      out: { pos: mid.clone().addScaledVector(n, 7).add(new Vector3(0, 3.2, 0)), target: mid.clone().addScaledVector(n, -0.6) },
+    };
+  }
   return {
     door,
     normal: n,
     far: { pos: door.clone().addScaledVector(n, 7.2).add(new Vector3(0, 2.4, 0)), target: door.clone().add(new Vector3(0, 0.35, 0)) },
     near: { pos: door.clone().addScaledVector(n, 0.5).add(new Vector3(0, 0.04, 0)), target: door.clone().addScaledVector(n, -3) },
-    out: { pos: door.clone().addScaledVector(n, 6).add(new Vector3(0, 3.4, 0)), target: door.clone().addScaledVector(n, 0.9) },
+    out: { pos: door.clone().addScaledVector(n, 7.6).add(new Vector3(0, 4.3, 0)), target: door.clone().addScaledVector(n, 1.4) },
   };
 }
 

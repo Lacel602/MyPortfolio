@@ -8,6 +8,8 @@ import Village from "./Scenery";
 import Interior from "./Interior";
 import { Dust, type DustHandle } from "./fx";
 import { sound } from "./audio";
+import { cut } from "./cutaway";
+import { houses } from "./buildings";
 import { coast, fallBottom, findPath, groundAt, sites, toWorld, walkable } from "./village";
 import { FOV, doorPoses, followPose, outward, overviewPose, placeSigns, pose, type Pose } from "./villageCamera";
 
@@ -78,6 +80,9 @@ function Scene(props: SceneProps) {
   const mapBackground = useMemo(() => new Color("#8fd3ff"), []);
   const roomBackground = useMemo(() => new Color("#0d0812"), []);
   const roomFog = useMemo(() => new Fog("#140c18", 9, 22), []);
+  const deckBackground = useMemo(() => new Color("#f7c39a"), []);
+  const deckFog = useMemo(() => new Fog("#f4c2a0", 26, 90), []);
+  const walkIn = useRef({ active: false, gone: false });
 
   const setMode = (m: Mode) => {
     seq.current.mode = m;
@@ -122,6 +127,10 @@ function Scene(props: SceneProps) {
         return;
       }
       s.site = activeIndex;
+      // Close enough to the door: the slime hops in on its own.
+      const site = sites[activeIndex];
+      const near = Math.hypot(player.current.x - site.frontX, player.current.z - site.frontZ) < 3.5;
+      walkIn.current = { active: near, gone: false };
       from.current.pos.copy(view.current.pos);
       from.current.target.copy(view.current.target);
       keys.current.clear();
@@ -205,7 +214,7 @@ function Scene(props: SceneProps) {
     [onSelect, rooms],
   );
 
-  const temp = useMemo(() => ({ dir: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize() }), []);
+  const temp = useMemo(() => ({ dir: new Vector3(), ap: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize() }), []);
   useFrame((state, frameDt) => {
     const dt = Math.min(frameDt, 0.05);
     const s = seq.current;
@@ -254,7 +263,7 @@ function Scene(props: SceneProps) {
         setNear(next);
       }
     }
-    moving.current = speed > 0 ? 1 : 0;
+    moving.current = speed > 0 && s.mode === "map" ? 1 : 0;
     motion.current.speed += (speed - motion.current.speed) * (1 - Math.exp(-12 * dt));
     if (speed === 0 && motion.current.speed < 0.04) motion.current.speed = 0;
     const a = avatar.current;
@@ -290,7 +299,25 @@ function Scene(props: SceneProps) {
       }
       if (t > 1.2 && doors.current[site] === 0) {
         doors.current[site] = 1;
-        sound.doorOpen();
+        if (houses[site].ship) sound.bell();
+        else sound.doorOpen();
+      }
+      // Hop through the doorway (or up the gangplank) once it opens.
+      const w = walkIn.current;
+      if (w.active && t > 1.3 && !w.gone) {
+        const sx = houses[site].ship ? sites[site].x : sites[site].doorX,
+          sz = houses[site].ship ? sites[site].z : sites[site].doorZ;
+        const dist = Math.hypot(sx - p.x, sz - p.z);
+        const step = Math.min(dist, 3.4 * dt);
+        if (dist > 0.05) {
+          p.x += ((sx - p.x) / dist) * step;
+          p.z += ((sz - p.z) / dist) * step;
+          heading.current = Math.atan2(sx - p.x, sz - p.z);
+          motion.current.speed = 0.8;
+        }
+        const ground = houses[site].ship ? sites[site].base + 0.45 : groundAt(p.x, p.z);
+        p.y += (ground - p.y) * (1 - Math.exp(-12 * dt));
+        if (dist < 0.45 || t > 2.3) w.gone = true;
       }
       setFade((t - 2.15) / 0.38);
       if (t >= 2.6) {
@@ -339,11 +366,31 @@ function Scene(props: SceneProps) {
         if (s.t > 2.0) setMode("map");
       }
     }
+    /* --- Keep the walk-in clear: dissolve whatever sits between lens and door --- */
+    let cutOn = 0;
+    if (s.mode === "enter" || s.mode === "leave") {
+      const poses = doorPoses(site);
+      cut.uCutA.value.copy(view.current.pos);
+      cut.uCutB.value.copy(poses.far.target);
+      cutOn = s.mode === "enter" ? clamp01(s.t / 0.5) : 1 - clamp01((s.t - 0.7) / 1.2);
+    }
+    cut.uCutOn.value += (cutOn - cut.uCutOn.value) * (1 - Math.exp(-8 * dt));
+    if (s.mode === "enter") {
+      const w = walkIn.current;
+      const A = cut.uCutA.value,
+        B = cut.uCutB.value;
+      const ab = temp.dir.subVectors(B, A);
+      const k = clamp01(temp.ap.subVectors(p, A).dot(ab) / Math.max(1e-4, ab.lengthSq()));
+      const inTube = temp.ap.copy(A).addScaledVector(ab, k).distanceTo(p) < 1.5 && k < 0.8;
+      a.visible = w.active ? !w.gone : !inTube;
+    } else a.visible = true;
+
     const showRoom = (s.mode === "inside" || s.mode === "swap" || (s.mode === "leave" && s.t < 0.35)) && room >= 0;
     village.current.visible = !showRoom;
     if (inside.current) inside.current.visible = showRoom;
-    scene.background = showRoom ? roomBackground : mapBackground;
-    scene.fog = showRoom ? roomFog : null;
+    const deck = room === 5;
+    scene.background = showRoom ? (deck ? deckBackground : roomBackground) : mapBackground;
+    scene.fog = showRoom ? (deck ? deckFog : roomFog) : null;
     const fov = showRoom ? 50 : FOV;
     if (cam.fov !== fov) {
       cam.fov = fov;
@@ -407,10 +454,8 @@ function Scene(props: SceneProps) {
             accent={sites[room].color}
             hover={props.portalHover}
             setHover={props.setPortalHover}
-            onExit={() => {
-              sound.portal();
-              onSelect();
-            }}
+            rich={rich}
+            onExit={() => onSelect()}
           />
         </group>
       )}
@@ -573,7 +618,7 @@ export default function Campus(props: Props) {
         </button>
       )}
       {inRoom ? (
-        <span className="hint">{roomName} · click the glowing doorway or press Esc to leave</span>
+        <span className="hint">{roomName} · click the door or press Esc to leave</span>
       ) : (
         near >= 0 && mode === "map" && <span className="hint">E · Enter {props.rooms[near].name}</span>
       )}

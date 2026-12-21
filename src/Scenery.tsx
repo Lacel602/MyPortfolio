@@ -6,11 +6,14 @@ import {
   ConeGeometry,
   Float32BufferAttribute,
   DirectionalLight,
+  DoubleSide,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  PointLight,
   Object3D,
   Vector3,
   type WebGLProgramParametersWithUniforms,
@@ -25,6 +28,7 @@ import {
   flowers,
   ground,
   halos,
+  pier,
   pond,
   sites,
   stream,
@@ -33,7 +37,8 @@ import {
   tufts,
 } from "./village";
 import { Ocean, WaterFeatures } from "./Ocean";
-import { Halos, Motes, Smoke, type Glow } from "./fx";
+import { Halos, LightBurst, Motes, Smoke, type Glow } from "./fx";
+import { cutaway, injectCut } from "./cutaway";
 import { sound } from "./audio";
 
 const wind = { uTime: { value: 0 }, uPlayer: { value: new Vector3(0, -50, 0) } };
@@ -43,6 +48,7 @@ function windMaterial(material: MeshStandardMaterial, mode: "sway" | "grass") {
     shader.uniforms.uPlayer = wind.uPlayer;
     shader.vertexShader = "uniform float uTime;\nuniform vec3 uPlayer;\n" + shader.vertexShader;
     if (mode === "sway") {
+      injectCut(shader);
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", "#include <common>\nattribute float sway;")
         .replace(
@@ -71,10 +77,20 @@ function windMaterial(material: MeshStandardMaterial, mode: "sway" | "grass") {
       );
     }
   };
+  material.customProgramCacheKey = () => "wind-" + mode;
   return material;
 }
 
 /* ------------------------------ Houses ------------------------------ */
+const solidMaterial = () =>
+  cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.78, emissive: "#ffe0a8", emissiveIntensity: 0 }));
+// The raycaster also hits hidden objects: the village stays in the scene
+// (hidden) while a room is shown, and must not swallow the room's clicks.
+function shown(o: Object3D | null) {
+  for (; o; o = o.parent) if (!o.visible) return false;
+  return true;
+}
+
 function House({
   index,
   hover,
@@ -93,17 +109,37 @@ function House({
   const site = sites[index];
   const house = houses[index];
   const door = useRef<Group>(null!);
+  const body = useRef<Group>(null!);
   const spins = useRef<(Group | null)[]>([]);
-  const material = useRef<MeshStandardMaterial>(null!);
-  useFrame((_, dt) => {
-    if (!door.current) return;
+  const materials = useMemo(
+    () => ({
+      solid: solidMaterial(),
+      glow: cutaway(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+      doorGlow: cutaway(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+      leaf: cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.7 })),
+      spin: cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 })),
+      sail: cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide })),
+    }),
+    [],
+  );
+  useEffect(() => () => Object.values(materials).forEach((m) => m.dispose()), [materials]);
+  useFrame(({ clock }, dt) => {
     const open = doors.current[index];
-    door.current.rotation.y += (open * 1.85 - door.current.rotation.y) * (1 - Math.exp(-9 * dt));
+    if (door.current) door.current.rotation.y += (-open * 1.75 - door.current.rotation.y) * (1 - Math.exp(-7 * dt));
+    // The doorway flares white-hot as the leaf swings out.
+    const flare = Math.min(1, Math.abs(door.current?.rotation.y ?? 0) / 1.2);
+    materials.doorGlow.color.setScalar(1 + flare * 3.2);
     house.spins.forEach((s, i) => {
       const g = spins.current[i];
       if (g) g.rotation.z += s.speed * dt;
     });
-    const glow = material.current;
+    if (house.ship) {
+      const t = clock.elapsedTime;
+      body.current.position.y = Math.sin(t * 1.1) * 0.05;
+      body.current.rotation.x = Math.sin(t * 0.9) * 0.035;
+      body.current.rotation.z = Math.sin(t * 0.7 + 1) * 0.02;
+    }
+    const glow = materials.solid;
     glow.emissiveIntensity += ((hover ? 0.22 : 0) - glow.emissiveIntensity) * (1 - Math.exp(-12 * dt));
   });
   return (
@@ -111,39 +147,44 @@ function House({
       position={[site.x, site.base, site.z]}
       rotation={[0, site.yaw, 0]}
       onPointerOver={(e: ThreeEvent<PointerEvent>) => {
+        if (!shown(e.eventObject)) return;
         e.stopPropagation();
         onHover(index);
       }}
       onPointerOut={() => onHover(-1)}
       onClick={(e: ThreeEvent<MouseEvent>) => {
+        if (!shown(e.eventObject)) return;
         e.stopPropagation();
         onSelect(index);
       }}
     >
       {model}
-      <mesh geometry={house.solid} castShadow receiveShadow dispose={null} visible={!model}>
-        <meshStandardMaterial ref={material} vertexColors roughness={0.78} emissive="#ffe0a8" emissiveIntensity={0} />
-      </mesh>
-      <mesh geometry={house.glow} dispose={null} visible={!model}>
-        <meshBasicMaterial vertexColors toneMapped={false} />
-      </mesh>
-      <group ref={door} visible={!model} position={[-house.doorW / 2, 0, house.doorZ]}>
-        <mesh geometry={house.door} castShadow dispose={null}>
-          <meshStandardMaterial vertexColors roughness={0.7} />
-        </mesh>
-      </group>
-      {!model && house.spins.map((s, i) => (
-        <group key={i} position={s.at} rotation={[0, s.yaw, 0]}>
-          <group ref={(g) => void (spins.current[i] = g)}>
-            <mesh geometry={s.geometry} castShadow dispose={null}>
-              <meshStandardMaterial vertexColors roughness={0.75} />
-            </mesh>
+      <group ref={body} visible={!model}>
+        <mesh geometry={house.solid} material={materials.solid} castShadow receiveShadow dispose={null} />
+        <mesh geometry={house.glow} material={materials.glow} dispose={null} />
+        {house.doorGlow && <mesh geometry={house.doorGlow} material={materials.doorGlow} dispose={null} />}
+        {house.sail && <mesh geometry={house.sail} material={materials.sail} castShadow dispose={null} />}
+        {house.door && (
+          <group ref={door} position={[-house.doorW / 2, house.sill, house.doorZ]}>
+            <mesh geometry={house.door} material={materials.leaf} castShadow dispose={null} />
           </group>
+        )}
+        {house.spins.map((s, i) => (
+          <group key={i} position={s.at} rotation={[0, s.yaw, 0]}>
+            <group ref={(g) => void (spins.current[i] = g)}>
+              <mesh geometry={s.geometry} material={materials.spin} castShadow dispose={null} />
+            </group>
+          </group>
+        ))}
+      </group>
+      {house.door && (
+        <group position={[0, house.sill, house.doorZ + 0.03]}>
+          <LightBurst width={house.doorW} height={house.doorH} open={() => doors.current[index]} />
         </group>
-      ))}
+      )}
       {hover && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
-          <ringGeometry args={[2.25, 2.4, 56]} />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, house.ship ? 0.04 : 0.06, 0]}>
+          <ringGeometry args={house.ship ? [2.55, 2.7, 64] : [2.25, 2.4, 56]} />
           <meshBasicMaterial color="#fff2a0" transparent opacity={0.9} toneMapped={false} />
         </mesh>
       )}
@@ -206,6 +247,7 @@ function Flowers() {
   );
 }
 
+const bushMaterial = cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
 function Bushes({ player, moving }: { player: RefObject<Vector3>; moving: RefObject<number> }) {
   const mesh = useRef<InstancedMesh>(null!);
   const state = useMemo(() => bushes.map(() => ({ wobble: 0, phase: Math.random() * 6, cooldown: 0, inside: false })), []);
@@ -250,9 +292,7 @@ function Bushes({ player, moving }: { player: RefObject<Vector3>; moving: RefObj
   });
   useLayoutEffect(() => mesh.current.computeBoundingSphere(), []);
   return (
-    <instancedMesh ref={mesh} args={[geometry, undefined, bushes.length]} castShadow receiveShadow frustumCulled={false}>
-      <meshStandardMaterial vertexColors roughness={0.85} />
-    </instancedMesh>
+    <instancedMesh ref={mesh} args={[geometry, bushMaterial, bushes.length]} castShadow receiveShadow frustumCulled={false} />
   );
 }
 
@@ -263,9 +303,11 @@ const bezier = (a: number[], b: number[], c: number[], d: number[], t: number) =
     return u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
   });
 const W = (u: number, v: number) => toWorld(u, v);
+// The fishing boat runs in to the far side of the pier head and backs out again.
+const bv = pier.v + pier.half + 0.82;
 const route = {
-  inbound: [W(16, -24), W(9, -19), W(1.94, -17.5), [berth.x, berth.z]],
-  outbound: [[berth.x, berth.z], W(1.94, -15), W(-5, -19), W(-18, -23)],
+  inbound: [W(26, 0), W(19, -2.5), W(16.5, bv), [berth.x, berth.z]],
+  outbound: [[berth.x, berth.z], W(16.5, bv), W(18, -2.5), W(26, 2)],
 };
 const CYCLE = 30;
 const TAU = Math.PI * 2;
@@ -273,7 +315,7 @@ function Boat() {
   const boat = useRef<Group>(null!);
   const sail = useRef<Group>(null!);
   const wake = useRef<Group>(null!);
-  const last = useRef({ phase: 0, yaw: berth.yaw + Math.PI, x: 0, z: 0 });
+  const last = useRef({ phase: 0, yaw: berth.yaw, x: 0, z: 0 });
   const geometry = useMemo(() => {
     const b = new Builder();
     b.push(
@@ -327,7 +369,7 @@ function Boat() {
     const g = boat.current;
     let x = berth.x,
       z = berth.z,
-      yaw = berth.yaw + Math.PI,
+      yaw = berth.yaw,
       sailUp = 1;
     if (t < 9) {
       const s = 1 - Math.pow(1 - t / 9, 3);
@@ -344,7 +386,7 @@ function Boat() {
       const [nx, nz] = bezier(route.outbound[0], route.outbound[1], route.outbound[2], route.outbound[3], Math.min(1, s + 0.01));
       // Back away from the dock first, then swing the bow round to the open sea.
       const travel = Math.atan2(nx - x, nz - z);
-      const docked = berth.yaw + Math.PI;
+      const docked = berth.yaw;
       const q = Math.min(1, Math.max(0, (k - 0.1) / 0.45));
       const turn = q * q * (3 - 2 * q);
       const diff = (((travel - docked) % TAU) + TAU) % TAU;
@@ -395,9 +437,9 @@ function Gulls() {
   const group = useRef<Group>(null!);
   const birds = useMemo(
     () => [
-      { r: 9, h: 8, speed: 0.22, phase: 0 },
-      { r: 11, h: 9.5, speed: -0.17, phase: 2 },
-      { r: 7.5, h: 7.2, speed: 0.27, phase: 4.2 },
+      { r: 15, h: 7.5, speed: 0.16, phase: 0 },
+      { r: 17, h: 8.5, speed: -0.13, phase: 2 },
+      { r: 14, h: 6.8, speed: 0.19, phase: 4.2 },
     ],
     [],
   );
@@ -462,6 +504,31 @@ const fireflies = (() => {
   return out;
 })();
 const ffColors = ["#fff3a0", "#d9ff8a", "#ffe08a"];
+const propsMaterial = cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
+const decorGlowMaterial = cutaway(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
+
+// One warm light that sits in whichever doorway is open.
+function DoorLight({ doors }: { doors: RefObject<number[]> }) {
+  const light = useRef<PointLight>(null!);
+  const spots = useMemo(
+    () => houses.map((h, i) => new Vector3(...houseToWorld(i, [0, h.sill + h.doorH * 0.5, h.doorZ + 0.7]))),
+    [],
+  );
+  useFrame((_, dt) => {
+    let best = -1,
+      open = 0;
+    doors.current.forEach((v, i) => {
+      if (v > open && houses[i].door) {
+        open = v;
+        best = i;
+      }
+    });
+    const l = light.current;
+    if (best >= 0) l.position.copy(spots[best]);
+    l.intensity += (open * 9 - l.intensity) * (1 - Math.exp(-5 * dt));
+  });
+  return <pointLight ref={light} color="#ffb45a" intensity={0} distance={6} decay={1.6} />;
+}
 
 export default function Village({
   hover,
@@ -528,19 +595,16 @@ export default function Village({
         <meshStandardMaterial vertexColors roughness={0.95} />
       </mesh>
       <WaterFeatures />
-      <mesh geometry={decor.props} castShadow receiveShadow dispose={null}>
-        <meshStandardMaterial vertexColors roughness={0.8} />
-      </mesh>
+      <mesh geometry={decor.props} material={propsMaterial} castShadow receiveShadow dispose={null} />
       <mesh geometry={decor.foliage} material={foliageMaterial} castShadow receiveShadow dispose={null} />
-      <mesh geometry={decor.glow} dispose={null}>
-        <meshBasicMaterial vertexColors toneMapped={false} />
-      </mesh>
+      <mesh geometry={decor.glow} material={decorGlowMaterial} dispose={null} />
       <Grass />
       <Flowers />
       <Bushes player={player} moving={moving} />
       {sites.map((_, i) => (
         <House key={i} index={i} hover={hover === i} doors={doors} onHover={onHover} onSelect={onSelect} model={models?.[i]} />
       ))}
+      <DoorLight doors={doors} />
       <Boat />
       <Gulls />
       <Smoke sources={smokeSources} />

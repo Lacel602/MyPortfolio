@@ -1,4 +1,15 @@
-import { BufferGeometry, Color, OctahedronGeometry, TorusGeometry } from "three";
+import {
+  BufferGeometry,
+  Color,
+  CylinderGeometry,
+  Euler,
+  Float32BufferAttribute,
+  OctahedronGeometry,
+  Quaternion,
+  SphereGeometry,
+  TorusGeometry,
+  Vector3,
+} from "three";
 import {
   Builder,
   addWindow,
@@ -14,14 +25,21 @@ import {
 } from "./geo";
 import { DOOR_Z, sites } from "./village";
 
+export const SILL = 0.15;
+
 export type Spin = { geometry: BufferGeometry; at: V3; yaw: number; speed: number };
 export type House = {
   solid: BufferGeometry;
   glow: BufferGeometry;
-  door: BufferGeometry;
+  // Null for the ship, which has no door to swing.
+  door: BufferGeometry | null;
+  doorGlow: BufferGeometry | null;
+  sail: BufferGeometry | null;
   doorW: number;
   doorH: number;
   doorZ: number;
+  sill: number;
+  ship: boolean;
   top: number;
   spins: Spin[];
   smoke: V3[];
@@ -40,10 +58,16 @@ const pale = (tint: string, k = 0.72) =>
   "#" + new Color(tint).lerp(new Color("#fff8ec"), k).getHexString();
 const rand = random(42);
 
+// The doorway being built: decoration that would sit in front of it is skipped.
+const zone = { z: 0, w: 0, h: 0, on: false };
+const inDoor = (x: number, y: number, z: number) =>
+  zone.on && z > zone.z - 0.75 && Math.abs(x) < zone.w / 2 + 0.36 && y < SILL + zone.h + zone.w / 2 + 0.32;
+
 function stoneBumps(b: Builder, radius: number, y0: number, rows: number, count: number) {
   for (let k = 0; k < rows; k++)
     for (let j = 0; j < count; j++) {
       const a = ((j + (k % 2) * 0.5) / count) * Math.PI * 2;
+      if (inDoor(Math.sin(a) * radius, y0 + k * 0.32, Math.cos(a) * radius)) continue;
       b.box(
         [Math.sin(a) * radius, y0 + k * 0.32, Math.cos(a) * radius],
         [0.34 + rand() * 0.12, 0.2, 0.08],
@@ -54,8 +78,11 @@ function stoneBumps(b: Builder, radius: number, y0: number, rows: number, count:
 }
 function wallStones(b: Builder, P: (x: number, y: number, z: number) => V3, w: number, h: number, rotY: number) {
   for (let y = 0.15; y < h; y += 0.3)
-    for (let x = -w / 2 + 0.2 + ((y * 10) % 2) * 0.12; x < w / 2 - 0.15; x += 0.42)
-      b.box(P(x, y, 0.02), [0.34, 0.2, 0.06], shade(stone, (rand() - 0.5) * 0.12), [0, rotY, 0]);
+    for (let x = -w / 2 + 0.2 + ((y * 10) % 2) * 0.12; x < w / 2 - 0.15; x += 0.42) {
+      const at = P(x, y, 0.02);
+      if (inDoor(at[0], at[1], at[2])) continue;
+      b.box(at, [0.34, 0.2, 0.06], shade(stone, (rand() - 0.5) * 0.12), [0, rotY, 0]);
+    }
 }
 
 /* 0 · Studio — windmill with balcony and lean-to */
@@ -112,11 +139,11 @@ function windmill({ b, g, color, spins, halos }: Parts) {
   const yaw = -1.15;
   spins.push({ geometry: blades.finish()!, at: [Math.sin(yaw) * 1.85, 3.0, Math.cos(yaw) * 1.85], yaw, speed: 0.9 });
   b.cyl([Math.sin(yaw) * 1.45, 3.0, Math.cos(yaw) * 1.45], 0.16, 0.2, 0.5, timber, 8, [Math.PI / 2, yaw, 0]);
-  doorFrame(b, g, 1.62, 0.78, 1.15);
-  halos.push({ at: [0.75, 1.5, 1.85], color: "#ffbf6a", size: 1.0 });
-  b.cyl([0.75, 1.62, 1.75], 0.012, 0.012, 0.2, iron, 4);
-  g.box([0.75, 1.45, 1.75], [0.14, 0.18, 0.14], "#ffd27a");
-  return { doorW: 0.78, doorH: 1.15, top: 5.5 };
+  halos.push({ at: [0.78, 1.5, 1.9], color: "#ffbf6a", size: 1.0 });
+  b.box([0.78, 1.66, 1.74], [0.04, 0.04, 0.3], iron);
+  b.cyl([0.78, 1.6, 1.88], 0.012, 0.012, 0.12, iron, 4);
+  g.box([0.78, 1.47, 1.88], [0.14, 0.18, 0.14], "#ffd27a");
+  return { top: 5.5 };
 }
 
 /* 1 · Optimization — timber hall with a clock tower */
@@ -128,7 +155,6 @@ function clockTower({ b, g, color, spins }: Parts) {
   for (const [x, z] of [[-1.5, 1.4], [1.5, 1.4], [-1.5, -1.4], [1.5, -1.4]])
     b.box([x, 0.85, z], [0.14, 1.4, 0.14], timber);
   b.box([0, 1.58, 1.43], [3.1, 0.12, 0.12], timber);
-  for (const x of [-1.05, 1.05]) b.box([x, 1.1, 1.42], [0.07, 0.95, 0.05], timber, [0, 0, x > 0 ? 0.55 : -0.55]);
   // Jettied upper floor.
   const upper = pale(color, 0.8);
   b.box([0, 2.2, 0], [3.3, 1.2, 3.1], upper);
@@ -170,14 +196,12 @@ function clockTower({ b, g, color, spins }: Parts) {
   b.prism([-2.0, 1.2, 0.47], 0.5, 0.45, 0.06, pale(color, 0.9));
   addWindow(b, g, [-2.0, 0.72, 0.47], 0, 0.36, 0.42, { flowers: true });
   // Windows.
-  for (const x of [-0.95, 0.95])
-    addWindow(b, g, [x, 1.05, 1.42], 0, 0.5, 0.52, { shutter: shade(color, -0.08), flowers: true });
+  for (const x of [-1.02, 1.02]) addWindow(b, g, [x, 1.05, 1.42], 0, 0.46, 0.52, { flowers: true });
   for (const x of [-1.1, 0, 1.1]) addWindow(b, g, [x, 2.18, 1.56], 0, 0.42, 0.5, {});
   for (const z of [-0.6, 0.6]) {
     addWindow(b, g, [1.66, 2.18, z], Math.PI / 2, 0.42, 0.5, {});
     addWindow(b, g, [1.51, 1.05, z], Math.PI / 2, 0.42, 0.5, { shutter: shade(color, -0.08) });
   }
-  doorFrame(b, g, 1.42, 0.8, 1.2);
   // Clock hands spin in front of the main face.
   const hand = (length: number, width: number) => {
     const h = new Builder();
@@ -187,7 +211,7 @@ function clockTower({ b, g, color, spins }: Parts) {
   };
   spins.push({ geometry: hand(0.42, 0.04), at: [0, 4.45, 0.93], yaw: 0, speed: -0.55 });
   spins.push({ geometry: hand(0.28, 0.06), at: [0, 4.45, 0.95], yaw: 0, speed: -0.05 });
-  return { doorW: 0.8, doorH: 1.2, top: 7.9 };
+  return { top: 7.9 };
 }
 
 /* 2 · Rendering — observatory with dome, telescope and crystal turret */
@@ -232,13 +256,12 @@ function observatory({ b, g, color, halos }: Parts) {
   halos.push({ at: [tx, 4.6, tz], color: "#b98cff", size: 1.6 });
   for (const a of [-0.95, 0.95, Math.PI])
     addWindow(b, g, [Math.sin(a) * 1.72, 1.2, Math.cos(a) * 1.72], a, 0.46, 0.46, { round: true, frame: stoneDark });
-  doorFrame(b, g, 1.72, 0.82, 1.22, stoneDark);
   // Rune stones.
   for (const side of [-1, 1]) {
     b.box([side * 0.95, 0.35, 2.15], [0.22, 0.7, 0.16], stoneDark, [0, side * 0.2, side * 0.06]);
     g.box([side * 0.95, 0.42, 2.24], [0.08, 0.32, 0.02], "#b58cff", [0, side * 0.2, side * 0.06]);
   }
-  return { doorW: 0.82, doorH: 1.22, top: 4.9 };
+  return { top: 4.9 };
 }
 
 /* 3 · Physics — two-storey timber lodge with steep roof and chimney */
@@ -271,12 +294,15 @@ function lodge({ b, g, color, smoke, halos }: Parts) {
   b.box([1.1, 4.75, -0.75], [0.7, 0.12, 0.7], stoneDark);
   smoke.push([1.1, 4.9, -0.75]);
   // Porch.
-  gableRoof(b, [0, 1.62, 1.92], 1.5, 0.85, 0.42, shade(color, -0.04), 3, 0);
-  for (const s of [-1, 1]) b.box([s * 0.7, 0.8, 2.25], [0.1, 1.6, 0.1], timber);
-  g.box([0.55, 1.35, 2.26], [0.13, 0.18, 0.13], "#ffd27a");
-  halos.push({ at: [0.55, 1.35, 2.26], color: "#ffbf6a", size: 1.0 });
-  for (const x of [-1.05, 1.05])
-    addWindow(b, g, [x, 0.85, 1.5], 0, 0.48, 0.52, { shutter: shade(color, -0.1), flowers: true });
+  gableRoof(b, [0, 1.7, 2.0], 2.3, 1.0, 0.5, shade(color, -0.04), 3, 0);
+  for (const s of [-1, 1]) {
+    b.box([s * 1.02, 0.85, 2.38], [0.11, 1.7, 0.11], timber);
+    b.box([s * 0.84, 1.52, 2.38], [0.07, 0.42, 0.06], timber, [0, 0, s * 0.75]);
+  }
+  b.cyl([0.62, 1.55, 2.3], 0.01, 0.01, 0.22, iron, 4);
+  g.box([0.62, 1.37, 2.3], [0.13, 0.18, 0.13], "#ffd27a");
+  halos.push({ at: [0.62, 1.37, 2.3], color: "#ffbf6a", size: 1.0 });
+  for (const x of [-1.12, 1.12]) addWindow(b, g, [x, 0.85, 1.6], 0, 0.42, 0.52, { flowers: true });
   for (const x of [-1.32, 1.32]) addWindow(b, g, [x, 2.05, 1.66], 0, 0.4, 0.5, {});
   for (const z of [-0.5, 0.5]) addWindow(b, g, [1.76, 2.05, z], Math.PI / 2, 0.36, 0.48, {});
   addWindow(b, g, [1.6, 0.85, 0.4], Math.PI / 2, 0.42, 0.48, { shutter: shade(color, -0.1) });
@@ -284,8 +310,7 @@ function lodge({ b, g, color, smoke, halos }: Parts) {
   for (let r = 0; r < 3; r++)
     for (let k = 0; k < 3 - r; k++)
       b.cyl([-2.0, 0.17 + r * 0.29, 0.1 + (k - (2 - r) / 2) * 0.32], 0.15, 0.15, 0.9, k % 2 ? "#a76b3f" : "#8f5a33", 10, [0, 0, Math.PI / 2]);
-  doorFrame(b, g, 1.5, 0.8, 1.2, timber, false);
-  return { doorW: 0.8, doorH: 1.2, top: 4.9 };
+  return { top: 4.9 };
 }
 
 /* 4 · LiveOps — octagonal market hall with striped awning and stalls */
@@ -294,13 +319,14 @@ function market({ b, g, color, halos }: Parts) {
   b.cyl([0, -0.05, 0], 1.98, 2.02, 0.4, stoneDark, 8, [0, o, 0]);
   b.cyl([0, 0.8, 0], 1.8, 1.8, 1.6, "#fff0d0", 8, [0, o, 0]);
   for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * Math.PI * 2;
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
     b.box([Math.sin(a) * 1.8, 0.8, Math.cos(a) * 1.8], [0.14, 1.62, 0.14], timber, [0, a, 0]);
   }
   for (let k = 0; k < 16; k++) {
     const a = (k / 16) * Math.PI * 2 + Math.PI / 16;
     b.box([Math.sin(a) * 2.0, 1.66, Math.cos(a) * 2.0], [0.78, 0.05, 0.62], k % 2 ? color : "#fff6e0", [0.42, a, 0]);
-    b.ball([Math.sin(a) * 2.27, 1.52, Math.cos(a) * 2.27], [0.22, 0.12, 0.08], k % 2 ? color : "#fff6e0", [0, a, 0], [8, 5]);
+    if (!inDoor(Math.sin(a) * 2.27, 1.0, Math.cos(a) * 2.27))
+      b.ball([Math.sin(a) * 2.27, 1.52, Math.cos(a) * 2.27], [0.22, 0.12, 0.08], k % 2 ? color : "#fff6e0", [0, a, 0], [8, 5]);
   }
   b.cyl([0, 2.25, 0], 1.32, 1.42, 1.1, pale(color, 0.7), 8, [0, o, 0]);
   for (let k = 0; k < 8; k++) {
@@ -315,7 +341,6 @@ function market({ b, g, color, halos }: Parts) {
   b.ball([0, 5.12, 0], [0.07, 0.07, 0.07], gold);
   for (const a of [-Math.PI / 4, Math.PI / 4])
     addWindow(b, g, [Math.sin(a) * 1.66, 0.95, Math.cos(a) * 1.66], a, 0.46, 0.5, { flowers: true, shutter: shade(color, -0.1) });
-  doorFrame(b, g, 1.68, 0.8, 1.2);
   // Stalls with fruit crates and little canopies.
   for (const side of [-1, 1]) {
     const P = frameAt([side * 1.98, 0, -0.95], side * 0.5);
@@ -341,74 +366,134 @@ function market({ b, g, color, halos }: Parts) {
     g.ball([x, y, z], [0.05, 0.05, 0.05], ["#ffd27a", "#ff8ab0", "#8fe3ff"][k % 3], undefined, [6, 4]);
     if (k % 2 === 0) halos.push({ at: [x, y, z], color: "#ffcf8a", size: 0.45 });
   }
-  return { doorW: 0.8, doorH: 1.2, top: 5.2 };
+  return { top: 5.2 };
 }
 
-/* 5 · Contact — mushroom cottage with mailbox */
-function mushroom({ b, g, color, smoke, halos }: Parts) {
-  for (let k = 0; k < 16; k++) {
-    const a = (k / 16) * Math.PI * 2;
-    b.ball([Math.sin(a) * 1.55, 0.06, Math.cos(a) * 1.55], [0.26, 0.18, 0.2], shade(stoneDark, (rand() - 0.5) * 0.1), [0, a, 0], [6, 5]);
+/* 5 · Contact — a moored sloop. Local origin sits at sea level, bow toward +x. */
+const SHIP = { length: 2.2, beam: 0.82 };
+// Narrow the hull toward the bow and a little toward the stern.
+const taper = (x: number) =>
+  x > 0 ? 1 - 0.55 * Math.pow(Math.min(1, x / 2.25), 1.7) : 1 - 0.16 * Math.pow(Math.min(1, -x / 2.25), 2);
+function hullPiece(g: BufferGeometry, y: number) {
+  g.translate(0, y, 0);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) * taper(p.getX(i)));
+  g.computeVertexNormals();
+  return g;
+}
+const hullZ = (x: number, scale = 1) =>
+  SHIP.beam * scale * Math.sqrt(Math.max(0, 1 - (x / (SHIP.length * scale)) ** 2)) * taper(x);
+const up = new Vector3(0, 1, 0);
+function rod(b: Builder, a: V3, c: V3, r: number, tint: string) {
+  const dir = new Vector3(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+  const len = dir.length();
+  const q = new Quaternion().setFromUnitVectors(up, dir.normalize());
+  const e = new Euler().setFromQuaternion(q, "YXZ");
+  b.push(new CylinderGeometry(r, r, len, 5), [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], tint, [e.x, e.y, e.z]);
+}
+// A billowed triangular sail between head a, tack b and clew c.
+function sailCloth(out: number[], colors: number[], a: V3, b: V3, c: V3, billow: number, stripe: string, rows = 10) {
+  const pt = (r: number, k: number): number[] => {
+    const t = r / rows,
+      s = r ? k / r : 0;
+    const wa = 1 - t,
+      wb = t * (1 - s),
+      wc = t * s;
+    const bulge = 27 * wa * wb * wc * billow;
+    return [a[0] * wa + b[0] * wb + c[0] * wc, a[1] * wa + b[1] * wb + c[1] * wc, a[2] * wa + b[2] * wb + c[2] * wc - bulge];
+  };
+  const cream = new Color("#fff7e8"),
+    band = new Color(stripe);
+  const push = (v: number[]) => {
+    out.push(...v);
+    const t = (v[1] - Math.min(a[1], b[1], c[1])) / (Math.max(a[1], b[1], c[1]) - Math.min(a[1], b[1], c[1]));
+    (t > 0.3 && t < 0.4 ? band : cream).toArray(colors, colors.length);
+  };
+  for (let r = 0; r < rows; r++)
+    for (let k = 0; k <= r; k++) {
+      push(pt(r, k));
+      push(pt(r + 1, k));
+      push(pt(r + 1, k + 1));
+      if (k < r) {
+        push(pt(r, k));
+        push(pt(r + 1, k + 1));
+        push(pt(r, k + 1));
+      }
+    }
+}
+function ship({ b, g, color, halos }: Parts) {
+  const L = SHIP.length,
+    B = SHIP.beam;
+  b.push(hullPiece(new SphereGeometry(1, 36, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(L, 0.82, B), 0.34), [0, 0, 0], "#7a4127");
+  b.push(hullPiece(new CylinderGeometry(1, 1, 0.16, 40, 1, true).scale(L + 0.02, 1, B + 0.01), 0.3), [0, 0, 0], color);
+  b.push(hullPiece(new CylinderGeometry(1, 0.99, 0.28, 40, 1, true).scale(L - 0.02, 1, B - 0.01), 0.5), [0, 0, 0], "#f6ead0");
+  b.push(hullPiece(new CylinderGeometry(1, 1, 0.05, 40).scale(L - 0.06, 1, B - 0.04), 0.4), [0, 0, 0], "#c98d58");
+  b.push(hullPiece(new TorusGeometry(1, 0.035, 5, 48).rotateX(Math.PI / 2).scale(L - 0.02, 1, B - 0.01), 0.65), [0, 0, 0], timber);
+  // Portholes along the camera side of the hull.
+  for (const x of [-0.85, 0, 0.85]) {
+    const z = hullZ(x) * 0.96 + 0.02;
+    const yaw = Math.atan2(x * 0.18, 1);
+    b.torus([x, 0.2, z], 0.085, 0.025, gold, Math.PI * 2, [0, yaw, 0], [5, 14]);
+    g.cyl([x, 0.2, z - 0.01], 0.07, 0.07, 0.02, "#ffd89a", 12, [Math.PI / 2, yaw, 0]);
   }
-  b.lathe([0, 0, 0], [[0.01, -0.2], [1.46, -0.2], [1.53, 0.5], [1.52, 1.2], [1.4, 1.9], [0.01, 1.92]], "#fff3df", 24);
-  b.cyl([0, 1.82, 0], 2.3, 1.3, 0.24, "#f3d6c1", 28);
-  for (let k = 0; k < 28; k++) {
-    const a = (k / 28) * Math.PI * 2;
-    b.box([Math.sin(a) * 1.8, 1.75, Math.cos(a) * 1.8], [0.03, 0.1, 0.95], "#e2bca5", [0, a, 0]);
+  // Cabin.
+  b.box([-1.1, 0.72, 0], [1.15, 0.62, 0.92], "#f2e6c8");
+  b.box([-1.1, 1.07, 0], [1.34, 0.09, 1.1], shade(color, -0.2));
+  b.box([-1.1, 1.13, 0], [1.2, 0.05, 0.96], shade(color, -0.1));
+  for (const x of [-1.42, -0.8]) {
+    g.box([x, 0.76, 0.47], [0.22, 0.2, 0.02], "#ffd89a");
+    b.box([x, 0.76, 0.475], [0.03, 0.22, 0.03], timber);
+    b.box([x, 0.64, 0.49], [0.28, 0.04, 0.05], timber);
   }
-  b.dome([0, 1.9, 0], [2.32, 1.58, 2.32], color, 28);
-  b.torus([0, 1.92, 0], 2.28, 0.1, shade(color, -0.08), Math.PI * 2, [Math.PI / 2, 0, 0], [6, 36]);
-  for (let k = 0; k < 13; k++) {
-    const a = rand() * Math.PI * 2,
-      el = 0.25 + rand() * 1.0;
-    if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.35 && el < 0.75) continue;
-    const s = 0.16 + rand() * 0.14;
-    b.ball([Math.sin(a) * Math.cos(el) * 2.26, 1.9 + Math.sin(el) * 1.54, Math.cos(a) * Math.cos(el) * 2.26], [s, s * 0.7, s], "#fff6ee");
+  b.box([-0.52, 0.66, 0], [0.03, 0.5, 0.34], wood);
+  // Mast, boom, bowsprit and rigging.
+  b.cyl([0.3, 2.42, 0], 0.05, 0.075, 4.1, timber, 8);
+  b.cyl([0.3, 3.55, 0], 0.2, 0.17, 0.14, wood, 10);
+  b.ball([0.3, 4.52, 0], [0.07, 0.07, 0.07], gold);
+  b.box([0.62, 4.32, 0], [0.62, 0.13, 0.015], color, [0, 0, -0.12]);
+  rod(b, [0.32, 1.1, 0], [-1.85, 1.1, 0], 0.04, timber);
+  rod(b, [1.95, 0.6, 0], [3.0, 0.92, 0], 0.045, timber);
+  rod(b, [0.3, 4.3, 0], [3.0, 0.92, 0], 0.01, iron);
+  rod(b, [0.3, 4.3, 0], [-2.0, 0.85, 0], 0.01, iron);
+  for (const side of [-1, 1]) rod(b, [0.3, 3.5, 0], [0.3, 0.66, side * hullZ(0.3)], 0.01, iron);
+  // Stern and bow lanterns, a flag and a life ring.
+  for (const [x, y] of [[-2.05, 1.18], [1.95, 1.05]] as [number, number][]) {
+    b.cyl([x, (y + 0.6) / 2, 0], 0.025, 0.025, y - 0.6, iron, 5);
+    b.cone([x, y + 0.14, 0], 0.09, 0.1, iron, 6);
+    g.box([x, y, 0], [0.12, 0.16, 0.12], "#ffd27a");
+    halos.push({ at: [x, y, 0], color: "#ffbf6a", size: 1.2 });
   }
-  addWindow(b, g, [0, 2.78, 1.8], 0, 0.42, 0.42, { round: true, frame: woodLight });
-  b.torus([0, 2.86, 1.86], 0.34, 0.07, shade(color, -0.12), Math.PI, undefined, [5, 12]);
-  // Annex mushroom.
-  b.cyl([1.8, 0.5, -0.65], 0.45, 0.55, 1.0, "#fff1dc", 14);
-  b.dome([1.8, 0.98, -0.65], [0.95, 0.72, 0.95], "#ff8a5c", 18);
-  for (let k = 0; k < 5; k++) {
-    const a = k * 1.3;
-    b.ball([1.8 + Math.sin(a) * 0.6, 1.35 + (k % 2) * 0.2, -0.65 + Math.cos(a) * 0.6], [0.12, 0.08, 0.12], "#fff6ee");
+  b.cyl([-2.0, 1.45, -0.2], 0.02, 0.02, 1.2, timber, 5);
+  b.box([-2.22, 1.88, -0.2], [0.42, 0.26, 0.015], color);
+  b.box([-2.22, 1.88, -0.19], [0.42, 0.06, 0.015], "#fff7e8");
+  const ringX = 0.95;
+  b.torus([ringX, 0.5, hullZ(ringX) + 0.04], 0.13, 0.04, "#fff7e8", Math.PI * 2, [0, 0.2, 0], [6, 16]);
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + 0.4;
+    b.box([ringX + Math.cos(a) * 0.13, 0.5 + Math.sin(a) * 0.13, hullZ(ringX) + 0.06], [0.07, 0.07, 0.05], "#e9483a", [0, 0.2, a]);
   }
-  addWindow(b, g, [1.8 + Math.sin(0.5) * 0.5, 0.55, -0.65 + Math.cos(0.5) * 0.5], 0.5, 0.24, 0.24, { round: true, frame: woodLight });
-  // Crooked chimney pipe.
-  b.cyl([-0.95, 3.05, -0.75], 0.13, 0.15, 0.7, "#8c8f99", 10, [0, 0, 0.15]);
-  b.cyl([-1.05, 3.55, -0.75], 0.13, 0.13, 0.45, "#8c8f99", 10, [0, 0, -0.25]);
-  b.cyl([-1.0, 3.82, -0.75], 0.2, 0.17, 0.14, "#6f727c", 10);
-  smoke.push([-1.0, 3.95, -0.75]);
-  for (const a of [-0.95, 0.95])
-    addWindow(b, g, [Math.sin(a) * 1.53, 0.95, Math.cos(a) * 1.53], a, 0.42, 0.42, { round: true, frame: woodLight });
-  // Lanterns hanging from the cap rim.
-  for (const a of [-0.62, 0.62]) {
-    const x = Math.sin(a) * 2.05,
-      z = Math.cos(a) * 2.05;
-    b.cyl([x, 1.62, z], 0.01, 0.01, 0.3, iron, 4);
-    b.cone([x, 1.47, z], 0.12, 0.1, iron, 6);
-    g.ball([x, 1.33, z], [0.1, 0.13, 0.1], "#ffd27a");
-    halos.push({ at: [x, 1.33, z], color: "#ffbf6a", size: 1.1 });
-  }
-  // Vines.
-  for (let k = 0; k < 14; k++) {
-    const a = -1.6 + rand() * 0.6,
-      y = 0.2 + k * 0.12;
-    b.ball([Math.sin(a) * 1.52, y, Math.cos(a) * 1.52], [0.12, 0.1, 0.08], k % 4 ? "#4f9e3a" : "#ff8ab0", [0, a, 0], [6, 4]);
-  }
-  // Mailbox.
-  const mail: V3 = [1.3, 0, 2.05];
-  b.box([mail[0], 0.5, mail[2]], [0.08, 1.0, 0.08], wood);
-  b.box([mail[0], 1.08, mail[2]], [0.3, 0.22, 0.44], "#4c7bd9");
-  b.cyl([mail[0], 1.19, mail[2]], 0.15, 0.15, 0.44, "#4c7bd9", 12, [Math.PI / 2, 0, 0]);
-  b.box([mail[0] + 0.17, 1.22, mail[2] - 0.05], [0.02, 0.22, 0.05], "#ff4d4d");
-  b.box([mail[0] + 0.17, 1.33, mail[2] + 0.02], [0.02, 0.07, 0.16], "#ff4d4d");
-  doorFrame(b, g, 1.56, 0.76, 1.15, woodLight);
-  return { doorW: 0.76, doorH: 1.15, top: 3.7 };
+  // Anchor on the bow and some cargo on deck.
+  const ax = 1.6,
+    az = hullZ(ax) + 0.04;
+  b.cyl([ax, 0.38, az], 0.02, 0.02, 0.36, iron, 5);
+  b.torus([ax, 0.24, az], 0.12, 0.022, iron, Math.PI, [0, 0, Math.PI], [4, 10]);
+  b.torus([ax, 0.58, az], 0.04, 0.015, iron, Math.PI * 2, undefined, [4, 8]);
+  b.cyl([0.95, 0.62, -0.25], 0.15, 0.13, 0.4, wood, 10);
+  b.box([1.3, 0.58, 0.18], [0.3, 0.3, 0.3], woodLight, [0, 0.3, 0]);
+  b.torus([-1.85, 0.9, 0], 0.18, 0.025, wood, Math.PI * 2, [0, Math.PI / 2, 0], [4, 14]);
+  return { top: 4.45 };
 }
 
-const designs = [windmill, clockTower, observatory, lodge, market, mushroom];
+type Spec = { w: number; h: number; arch: boolean; tint: string };
+const doorSpecs: (Spec | null)[] = [
+  { w: 0.78, h: 1.15, arch: true, tint: timber },
+  { w: 0.8, h: 1.2, arch: false, tint: timber },
+  { w: 0.82, h: 1.22, arch: true, tint: stoneDark },
+  { w: 0.8, h: 1.2, arch: false, tint: timber },
+  { w: 0.8, h: 1.2, arch: false, tint: timber },
+  null,
+];
+const designs = [windmill, clockTower, observatory, lodge, market, ship];
 export const houses: House[] = sites.map((site, i) => {
   const parts: Parts = {
     b: new Builder(),
@@ -418,14 +503,35 @@ export const houses: House[] = sites.map((site, i) => {
     smoke: [],
     halos: [],
   };
-  const { doorW, doorH, top } = designs[i](parts);
+  const spec = doorSpecs[i];
+  const frameZ = DOOR_Z[i] - 0.02;
+  Object.assign(zone, { z: frameZ, w: spec?.w ?? 0, h: spec?.h ?? 0, on: !!spec });
+  const { top } = designs[i](parts);
+  zone.on = false;
+  const doorGlow = new Builder();
+  if (spec) doorFrame(parts.b, doorGlow, frameZ, spec.w, spec.h, SILL, spec.tint, spec.arch);
+  let sail: BufferGeometry | null = null;
+  if (!spec) {
+    const pos: number[] = [],
+      col: number[] = [];
+    sailCloth(pos, col, [0.24, 4.15, 0], [0.24, 1.16, 0], [-1.8, 1.16, 0], -0.32, site.color, 12);
+    sailCloth(pos, col, [0.38, 3.75, 0], [2.9, 0.98, 0], [0.82, 1.05, 0], -0.22, site.color, 9);
+    sail = new BufferGeometry();
+    sail.setAttribute("position", new Float32BufferAttribute(pos, 3));
+    sail.setAttribute("color", new Float32BufferAttribute(col, 3));
+    sail.computeVertexNormals();
+  }
   return {
     solid: parts.b.finish()!,
     glow: parts.g.finish()!,
-    door: doorLeaf(doorW, doorH, i === 2 ? "#5b3d6e" : "#7a4426"),
-    doorW,
-    doorH,
+    door: spec ? doorLeaf(spec.w, spec.h, i === 2 ? "#5b3d6e" : "#7a4426") : null,
+    doorGlow: doorGlow.finish(),
+    sail,
+    doorW: spec?.w ?? 1,
+    doorH: spec?.h ?? 1.3,
     doorZ: DOOR_Z[i],
+    sill: spec ? SILL : 0.35,
+    ship: !spec,
     top,
     spins: parts.spins,
     smoke: parts.smoke,

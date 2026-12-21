@@ -1,17 +1,42 @@
+import { shareUniforms } from "./fx";
 import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
 import {
   AdditiveBlending,
   GreaterDepth,
   Group,
+  LatheGeometry,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
+  Vector2,
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import { contactMap } from "./village";
 
 export type SlimeMotion = { speed: number; jump: boolean; airborne: number };
+export type Activity = "warm" | "read" | "steer";
+
+// A water drop: round, heavy bottom that sits flat, tapering to a soft tip.
+// `until` (0..1) trims the profile from the top down, which opens the bottom.
+function dropGeometry(until = 1, segments = 48) {
+  const steps = 40;
+  const pts: Vector2[] = [];
+  for (let k = steps; k >= 0; k--) {
+    const t = (k / steps) * Math.PI;
+    if (t > until * Math.PI + 1e-6) continue;
+    let y = Math.cos(t);
+    if (y < -0.78) y = -0.78 - (y + 0.78) * 0.35;
+    const tip = Math.pow(Math.sin(t / 2), 1.15);
+    const r = Math.sin(t) * tip * 1.3;
+    pts.push(new Vector2(Math.max(r, k === 0 ? 0 : 1e-4), y * 1.02));
+  }
+  return new LatheGeometry(pts, segments);
+}
+const DROP = dropGeometry();
+const DROP_SHELL = dropGeometry(0.72, 28);
+const EYE_Y = -0.02,
+  EYE_Z = 0.8;
 
 const rimVertex = `
  varying vec3 vNormal;
@@ -43,18 +68,21 @@ export default function Slime({
   onLand,
   rich,
   paused,
+  activity,
+  xray = true,
 }: {
   motion: RefObject<SlimeMotion>;
   onLand: (strength: number) => void;
   rich: boolean;
   paused: boolean;
+  activity?: Activity;
+  xray?: boolean;
 }) {
   const body = useRef<Group>(null!);
   const lean = useRef<Group>(null!);
   const face = useRef<Group>(null!);
   const eyes = useRef<Group>(null!);
   const mouth = useRef<Mesh>(null!);
-  const sprout = useRef<Group>(null!);
   const shadow = useRef<Mesh>(null!);
   const bubbles = useRef<Group>(null!);
   const state = useRef({
@@ -66,7 +94,6 @@ export default function Slime({
     big: false,
     squash: { x: 1, v: 0 },
     tilt: { x: 0, v: 0 },
-    leaf: { x: 0, v: 0 },
     wobble: 0,
     blink: 2,
     look: 0,
@@ -111,7 +138,7 @@ export default function Slime({
     };
     return m;
   }, [rich, uniforms]);
-  const xray = useMemo(
+  const xrayMaterial = useMemo(
     () =>
       new MeshBasicMaterial({
         color: "#9fe6ff",
@@ -167,9 +194,7 @@ export default function Slime({
     body.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
     spring(s.tilt, speed * 0.2 + (s.hopping ? vy * -0.01 : 0), 140, 9, dt);
     lean.current.rotation.x = s.tilt.x;
-    spring(s.leaf, -s.tilt.x * 1.6 - s.squash.v * 0.02, 90, 4.5, dt);
-    sprout.current.rotation.x = s.leaf.x;
-    sprout.current.rotation.z = Math.sin(s.t * 1.9) * 0.08 + s.squash.v * 0.01;
+    lean.current.rotation.z = 0;
     s.wobble *= Math.exp(-4.5 * dt);
     uniforms.uTime.value = s.t;
     uniforms.uWob.value = s.wobble;
@@ -183,11 +208,33 @@ export default function Slime({
       s.lookTimer = 1.5 + Math.random() * 3;
       s.lookTarget = speed > 0.05 ? 0 : (Math.random() - 0.5) * 0.9;
     }
-    if (speed > 0.05) s.lookTarget = 0;
+    if (speed > 0.05 || activity) s.lookTarget = 0;
     s.look += (s.lookTarget - s.look) * (1 - Math.exp(-6 * dt));
-    face.current.rotation.y = s.look * 0.35;
-    eyes.current.position.x = s.look * 0.08;
+    face.current.rotation.set(0, s.look * 0.35, 0);
+    eyes.current.position.set(s.look * 0.08, EYE_Y, EYE_Z);
     mouth.current.scale.set(1, 1 + Math.min(1.6, y * 1.8), 1);
+    // Activities inside the houses.
+    if (activity === "warm") {
+      // Eyes shut in contentment, a slow sway in the firelight.
+      eyes.current.scale.y = 0.16;
+      lean.current.rotation.z = Math.sin(s.t * 1.1) * 0.06;
+      lean.current.rotation.x = 0.04;
+      body.current.scale.y *= 0.97 + 0.03 * Math.sin(s.t * 1.6);
+      mouth.current.scale.set(1.2, 0.6, 1);
+    } else if (activity === "read") {
+      // Head down over the book, eyes skimming left to right, a nod per page.
+      const line = (s.t * 0.45) % 1;
+      face.current.rotation.x = 0.22 + Math.max(0, Math.sin(s.t * 0.9)) * 0.04;
+      eyes.current.position.set(-0.07 + line * 0.14, EYE_Y - 0.05, EYE_Z);
+      lean.current.rotation.x = 0.1;
+      mouth.current.scale.set(0.8, 0.5, 1);
+    } else if (activity === "steer") {
+      // Rolling with the swell and leaning into the turns of the wheel.
+      lean.current.rotation.z = Math.sin(s.t * 0.8) * 0.12;
+      lean.current.rotation.x = -0.05 + Math.sin(s.t * 0.55) * 0.03;
+      face.current.rotation.y = Math.sin(s.t * 0.8) * 0.15;
+      mouth.current.scale.set(1.25, 1.1, 1);
+    }
     bubbles.current.children.forEach((b, i) => {
       const life = (s.t * (0.18 + i * 0.05) + i * 0.27) % 1;
       b.position.set(Math.sin(i * 2.1 + s.t) * 0.28, 0.25 + life * 0.85, Math.cos(i * 1.7) * 0.25);
@@ -199,37 +246,32 @@ export default function Slime({
   });
 
   return (
-    <>
+    <group scale={0.8}>
       <mesh ref={shadow} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <planeGeometry args={[2.3, 2.2]} />
         <meshBasicMaterial color="#1c2b4d" transparent map={contactMap} opacity={0.45} depthWrite={false} />
       </mesh>
       <group ref={body}>
         <group ref={lean}>
-          <group position={[0, 0.72, 0]}>
-            <mesh scale={[1.04, 0.9, 0.98]} castShadow material={jelly}>
-              <sphereGeometry args={[1, 48, 32]} />
-            </mesh>
-            <mesh scale={[1.06, 0.92, 1.0]} renderOrder={3}>
-              <sphereGeometry args={[1, 32, 20]} />
+          <group position={[0, 0.86, 0]}>
+            <mesh geometry={DROP} castShadow material={jelly} />
+            <mesh geometry={DROP} scale={1.025} renderOrder={3}>
               <shaderMaterial
                 vertexShader={rimVertex}
                 fragmentShader={rimFragment}
-                uniforms={rim}
+                uniforms={rim} ref={shareUniforms(rim)}
                 transparent
                 depthWrite={false}
                 blending={AdditiveBlending}
               />
             </mesh>
-            <mesh scale={[1.12, 0.98, 1.06]} renderOrder={20} material={xray}>
-              {/* Open at the bottom so ground contact never triggers the x-ray. */}
-              <sphereGeometry args={[1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.72]} />
-            </mesh>
-            <mesh position={[0, -0.05, -0.05]} scale={[0.42, 0.36, 0.4]}>
+            {/* Open at the bottom so ground contact never triggers the x-ray. */}
+            {xray && <mesh geometry={DROP_SHELL} scale={1.08} renderOrder={20} material={xrayMaterial} />}
+            <mesh position={[0, -0.32, -0.05]} scale={[0.36, 0.32, 0.34]}>
               <sphereGeometry args={[1, 20, 14]} />
               <meshStandardMaterial color="#c4f6ff" emissive="#5fe0ff" emissiveIntensity={1.6} roughness={0.3} />
             </mesh>
-            <group ref={bubbles} position={[0, -0.72, 0]}>
+            <group ref={bubbles} position={[0, -0.84, 0]}>
               {[0, 1, 2, 3].map((i) => (
                 <mesh key={i}>
                   <sphereGeometry args={[0.055, 10, 8]} />
@@ -237,10 +279,10 @@ export default function Slime({
                 </mesh>
               ))}
             </group>
-            <group ref={face} rotation={[-0.3, 0, 0]}>
-              <group ref={eyes} position={[0, 0.04, 0.87]}>
+            <group ref={face}>
+              <group ref={eyes} position={[0, EYE_Y, EYE_Z]}>
                 {[-1, 1].map((side) => (
-                  <group key={side} position={[side * 0.31, 0, 0]}>
+                  <group key={side} position={[side * 0.27, 0, 0]} rotation={[0, side * 0.3, 0]}>
                     <mesh scale={[0.115, 0.19, 0.07]}>
                       <sphereGeometry args={[1, 18, 12]} />
                       <meshBasicMaterial color="#0b1640" />
@@ -257,44 +299,27 @@ export default function Slime({
                 ))}
               </group>
               {[-1, 1].map((side) => (
-                <mesh key={side} position={[side * 0.52, -0.13, 0.8]} scale={[0.14, 0.075, 0.04]}>
+                <mesh key={side} position={[side * 0.48, -0.24, 0.835]} rotation={[0, side * 0.55, 0]} scale={[0.13, 0.07, 0.04]}>
                   <sphereGeometry args={[1, 14, 8]} />
                   <meshBasicMaterial color="#ff8db2" transparent opacity={0.85} />
                 </mesh>
               ))}
-              <mesh ref={mouth} position={[0, -0.1, 0.94]} scale={[1, 1, 1]}>
+              <mesh ref={mouth} position={[0, -0.2, 0.94]} scale={[1, 1, 1]}>
                 <sphereGeometry args={[0.07, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
                 <meshBasicMaterial color="#0b1640" side={2} />
               </mesh>
-              <mesh position={[-0.42, 0.5, 0.68]} rotation={[0, -0.4, 0.52]} scale={[0.2, 0.09, 0.04]}>
+              <mesh position={[-0.3, 0.34, 0.6]} rotation={[-0.5, -0.5, 0.75]} scale={[0.17, 0.07, 0.04]}>
                 <sphereGeometry args={[1, 14, 8]} />
                 <meshBasicMaterial color="#e8fdff" />
               </mesh>
-              <mesh position={[-0.2, 0.62, 0.62]} scale={[0.05, 0.05, 0.03]}>
+              <mesh position={[-0.13, 0.55, 0.46]} scale={[0.045, 0.045, 0.03]}>
                 <sphereGeometry args={[1, 8, 6]} />
                 <meshBasicMaterial color="#e8fdff" />
               </mesh>
             </group>
           </group>
-          <group ref={sprout} position={[0, 1.5, -0.12]}>
-            <mesh position={[0, 0.2, 0]}>
-              <cylinderGeometry args={[0.035, 0.055, 0.42, 8]} />
-              <meshStandardMaterial color="#4f9225" />
-            </mesh>
-            {[-1, 1].map((side) => (
-              <mesh
-                key={side}
-                position={[side * 0.19, 0.42, 0]}
-                rotation={[0, 0, side * 0.5]}
-                scale={[0.28, 0.11, 0.17]}
-              >
-                <sphereGeometry args={[1, 14, 8]} />
-                <meshStandardMaterial color={side === 1 ? "#a3f01c" : "#58c72d"} roughness={0.5} />
-              </mesh>
-            ))}
-          </group>
         </group>
       </group>
-    </>
+    </group>
   );
 }

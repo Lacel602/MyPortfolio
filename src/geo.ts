@@ -376,22 +376,34 @@ export function doorLeaf(w: number, h: number, tint = "#7a4426") {
   return d.finish()!;
 }
 
+// A doorway that stands proud of the wall: posts and lintel (or arch) in
+// front, a lit opening behind the leaf, and steps up to the sill.
 export function doorFrame(
   b: Builder,
   glow: Builder,
   z: number,
   w: number,
   h: number,
+  sill: number,
   tint = palette.timber,
   arch = true,
 ) {
-  for (const side of [-1, 1]) b.box([side * (w / 2 + 0.08), h / 2, z + 0.03], [0.14, h, 0.16], tint);
-  if (arch)
-    b.torus([0, h, z + 0.03], w / 2 + 0.08, 0.075, tint, Math.PI, undefined, [6, 14]);
-  else b.box([0, h + 0.06, z + 0.03], [w + 0.32, 0.14, 0.18], tint);
-  // Warm light seen through the doorway once the leaf swings in.
-  glow.box([0, h / 2, z - 0.005], [w, h, 0.01], "#ff9440");
-  if (arch) glow.dome([0, h, z - 0.005], [w / 2, w / 2, 0.01], "#ff9440", 12);
-  b.box([0, 0.03, z + 0.32], [w + 0.5, 0.1, 0.5], palette.stoneDark);
-  b.box([0, -0.04, z + 0.68], [w + 0.2, 0.08, 0.3], palette.stone);
+  const top = sill + h;
+  for (const side of [-1, 1]) {
+    b.box([side * (w / 2 + 0.09), sill + h / 2, z + 0.05], [0.16, h, 0.2], tint);
+    b.box([side * (w / 2 + 0.09), sill + 0.06, z + 0.07], [0.22, 0.12, 0.24], shade(tint, -0.08));
+  }
+  if (arch) {
+    b.torus([0, top, z + 0.05], w / 2 + 0.09, 0.085, tint, Math.PI, undefined, [6, 16]);
+    b.box([0, top + w / 2 + 0.16, z + 0.07], [0.16, 0.12, 0.14], shade(tint, 0.08));
+  } else {
+    b.box([0, top + 0.07, z + 0.06], [w + 0.4, 0.15, 0.22], tint);
+    b.box([0, top + 0.17, z + 0.03], [w + 0.5, 0.06, 0.26], shade(tint, -0.08));
+  }
+  // The lit opening seen once the leaf swings out.
+  glow.box([0, sill + h / 2, z - 0.005], [w, h, 0.01], "#ffb15a");
+  if (arch) glow.dome([0, top, z - 0.005], [w / 2, w / 2, 0.01], "#ffb15a", 12);
+  // Steps up to the sill.
+  b.box([0, sill / 2, z + 0.3], [w + 0.46, sill, 0.56], palette.stoneDark);
+  b.box([0, sill / 2 - 0.04, z + 0.7], [w + 0.2, sill - 0.04, 0.28], palette.stone);
 }
