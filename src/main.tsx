@@ -16,6 +16,7 @@ import {
   domains,
   profile,
   projects,
+  projectYears,
   showDrafts,
   skills,
   type Entry,
@@ -166,7 +167,7 @@ function StudyIndex() {
   );
 }
 
-function valuesFor(key: "year" | "platform" | "gameGenre") {
+function valuesFor(key: "platform" | "gameGenre") {
   return [
     ...new Set(projects.map((project) => project[key]).filter(copy)),
   ].sort();
@@ -175,7 +176,7 @@ const projectFilters = [
   {
     key: "year",
     label: "Year",
-    options: valuesFor("year").reverse(),
+    options: [...new Set(projects.flatMap(projectYears))].sort().reverse(),
     icon: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18",
   },
   {
@@ -218,13 +219,19 @@ function ProjectIndex() {
   const oldest = params.get("sort") === "oldest";
   const records = projects
     .filter((project) =>
-      projectFilters.every(
-        ({ key }) => !params.get(key) || project[key] === params.get(key),
-      ),
+      projectFilters.every(({ key }) => {
+        const value = params.get(key);
+        if (!value) return true;
+        return key === "year"
+          ? projectYears(project).includes(value)
+          : project[key] === value;
+      }),
     )
     .sort((a, b) => {
-      if (!a.year || !b.year) return Number(!!b.year) - Number(!!a.year);
-      return (Number(b.year) - Number(a.year)) * (oldest ? -1 : 1);
+      const dateA = a.period?.[1] ?? (a.year && a.year + "-12");
+      const dateB = b.period?.[1] ?? (b.year && b.year + "-12");
+      if (!dateA || !dateB) return Number(!!dateB) - Number(!!dateA);
+      return dateB.localeCompare(dateA) * (oldest ? -1 : 1);
     });
   function update(key: string, value: string) {
     const next = new URLSearchParams(params);

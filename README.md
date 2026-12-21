@@ -49,7 +49,7 @@ Create a JSON file for each project in content/projects/ and each study in conte
 }
 ```
 
-Home shows up to six featured projects and six featured studies in ascending order. Set `featured` to true and adjust `order` to choose the items. When no entries are featured, Home uses the first six. The /projects page sorts by year, newest first, preserving order within the year. Set year, platform and gameGenre to populate the filters. The separate genre field is the longer description on the project page.
+Home shows up to six featured projects and six featured studies in ascending order. Set `featured` to true and adjust `order` to choose the items. When no entries are featured, Home uses the first six. The /projects page sorts by the end of the work period, newest first. Set `period` to a pair of months like `["2025-12", "2026-04"]` to include the project in both year filters. If only `year` is known, the project sorts at the end of that year. Set `studio`, `platform` and `gameGenre` for the studio credit and filters. The separate genre field is the longer description on the project page.
 
 The /case-studies page lists all studies with topic filters. Set project to a project slug or an array of slugs for shared work. Use domain gameplay, optimization, rendering, physics or liveops for the corresponding village building. Add problem, constraints, diagnosis, tradeoffs, solution, implementation, code, validation and lessons as plain text. Only include public illustrative or approved code. Detail URLs are /projects/working-title and /case-studies/study-slug.
 

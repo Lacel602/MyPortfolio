@@ -6,6 +6,7 @@ import {
   domains,
   links,
   profile,
+  projectYears,
   studyProjects,
   validLink,
   type Entry,
@@ -207,7 +208,7 @@ export function Cards({
                 <span className="study-number">{String(entry.order).padStart(2, "0")}</span>
               )}
               {[
-                study ? entry.role : entry.year,
+                study ? entry.role : projectYears(entry).join("–"),
                 entry.platform,
                 entry.gameGenre ?? domains.find((domain) => domain.id === entry.domain)?.title,
               ]

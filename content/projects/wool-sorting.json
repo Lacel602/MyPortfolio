@@ -1,0 +1,59 @@
+{
+  "status": "published",
+  "order": 9,
+  "slug": "wool-sorting",
+  "featured": false,
+  "title": "Wool Sorting - Unravel Yarn",
+  "gameGenre": "Puzzle",
+  "genre": "Puzzle · 3D yarn sorting",
+  "tags": [
+    "Remote Config",
+    "Shop UI",
+    "In-app purchases",
+    "Mobile optimization"
+  ],
+  "summary": "A 3D puzzle about tracing strands of yarn, untangling knots and sorting the threads.",
+  "domain": "gameplay",
+  "studio": "Sonat Game Studio",
+  "role": "Unity Developer (Main)",
+  "platform": "Android",
+  "engine": "Unity",
+  "period": [
+    "2025-08",
+    "2025-10"
+  ],
+  "store": {
+    "platform": "android",
+    "url": "https://play.google.com/store/apps/details?id=com.wool3d.yarn.sort.jam.puzzle",
+    "status": "live"
+  },
+  "storeName": "Wool Sorting: Unravel Yarn 3D",
+  "overview": "The player works through a tangle of yarn in three dimensions. Level parameters and live content can change through Firebase Remote Config.",
+  "ownership": "As the main Unity developer, I built the home and shop interfaces, integrated remote level settings and handled the purchase flow.",
+  "tech": [
+    "Unity",
+    "C#",
+    "Firebase Remote Config",
+    "AppsFlyer",
+    "Mobile Ads SDK",
+    "REST API",
+    "DOTween",
+    "Spine"
+  ],
+  "skills": [
+    {
+      "title": "Remote level tuning",
+      "detail": "I connected level parameters and LiveOps content to Firebase Remote Config so the team could adjust them remotely."
+    },
+    {
+      "title": "Purchases and rewards",
+      "detail": "I implemented the steps from starting a purchase through validation and reward delivery."
+    },
+    {
+      "title": "Mobile performance",
+      "detail": "I optimized the game at runtime and reduced its build size to support lower-end devices."
+    }
+  ],
+  "media": [],
+  "links": []
+}

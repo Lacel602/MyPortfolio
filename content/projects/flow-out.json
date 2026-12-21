@@ -1,0 +1,62 @@
+{
+  "status": "published",
+  "order": 7,
+  "slug": "flow-out",
+  "featured": false,
+  "title": "Flow Out - Watery Factory",
+  "gameGenre": "Puzzle",
+  "genre": "Puzzle · Water routing and colour sorting",
+  "tags": [
+    "Shop UI",
+    "In-app purchases",
+    "Analytics",
+    "ANR debugging"
+  ],
+  "summary": "Move blocks to guide coloured water through a factory. Each move changes which paths are open to the flow.",
+  "domain": "gameplay",
+  "studio": "Sonat Game Studio",
+  "role": "Unity Developer (Main)",
+  "platform": "Android",
+  "engine": "Unity",
+  "period": [
+    "2025-12",
+    "2026-04"
+  ],
+  "store": {
+    "platform": "android",
+    "url": "https://play.google.com/store/apps/details?id=com.flow.out.watery.factory&hl=en",
+    "status": "live"
+  },
+  "storeName": "Sand Jam Factory",
+  "overview": "The puzzle combines route planning with colour sorting. Players rearrange blocks to send each stream along the right path.",
+  "ownership": "As the main Unity developer, I built the home and shop screens, integrated purchases and analytics, and investigated stability issues on Android.",
+  "tech": [
+    "Unity",
+    "C#",
+    "Firebase Analytics",
+    "AppsFlyer",
+    "Mobile Ads SDK",
+    "DOTween",
+    "Spine"
+  ],
+  "skills": [
+    {
+      "title": "Purchase flow",
+      "detail": "I connected purchase initialization, transaction validation and reward delivery to the shop."
+    },
+    {
+      "title": "Event tracking",
+      "detail": "I instrumented game events for internal reporting, Firebase Analytics and AppsFlyer."
+    },
+    {
+      "title": "Mobile stability",
+      "detail": "I used crash reports and performance monitoring to investigate and fix crashes and application-not-responding errors."
+    },
+    {
+      "title": "Low-end devices",
+      "detail": "I optimized runtime performance and reduced the application size for devices with limited resources."
+    }
+  ],
+  "media": [],
+  "links": []
+}

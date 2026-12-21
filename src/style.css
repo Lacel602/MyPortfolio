@@ -1240,6 +1240,12 @@ h1 span {
   padding: 20px 0;
   border-block: 1px solid var(--line);
 }
+.facts:has(> :nth-child(5)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+.facts:has(> :nth-child(5)) dd {
+  text-wrap: balance;
+}
 .facts dt {
   font: 11px var(--mono);
   letter-spacing: 1.5px;

@@ -1,0 +1,66 @@
+{
+  "status": "published",
+  "order": 10,
+  "slug": "slide-jam",
+  "featured": false,
+  "title": "Slide Jam - Block Puzzle",
+  "gameGenre": "Puzzle",
+  "genre": "Puzzle · Sliding blocks and colour matching",
+  "tags": [
+    "Gameplay systems",
+    "State machines",
+    "URP",
+    "Spine"
+  ],
+  "summary": "Slide coloured blocks through matching gates. Obstacles limit the available moves, so the order in which players clear the board matters.",
+  "domain": "gameplay",
+  "studio": "Sonat Game Studio",
+  "role": "Unity Developer (Lead)",
+  "platform": "Android",
+  "engine": "Unity · URP",
+  "period": [
+    "2025-02",
+    "2025-08"
+  ],
+  "store": {
+    "platform": "android",
+    "url": "https://play.google.com/store/apps/details?id=com.slide.jam.block.color.puzzle",
+    "status": "live"
+  },
+  "overview": "Players move blocks across a board and guide each one to a gate of the same colour. The level ends when the board is clear.",
+  "ownership": "I led Unity development on Slide Jam, building the sliding and matching mechanics, obstacle systems and gameplay state machine.",
+  "tech": [
+    "Unity",
+    "C#",
+    "URP",
+    "DOTween",
+    "Spine",
+    "Firebase Analytics",
+    "AppsFlyer",
+    "Mobile Ads SDK"
+  ],
+  "skills": [
+    {
+      "title": "Game flow",
+      "detail": "I built a state machine to manage gameplay and implemented the rules for block movement, gates and obstacles."
+    },
+    {
+      "title": "Motion and feedback",
+      "detail": "I integrated DOTween animations and animated characters with Spine."
+    },
+    {
+      "title": "Rendering",
+      "detail": "I implemented lighting, shaders and post-processing effects in the Universal Render Pipeline."
+    },
+    {
+      "title": "Analytics",
+      "detail": "I tracked gameplay events for internal analytics, Firebase Analytics and AppsFlyer."
+    },
+    {
+      "title": "Device support",
+      "detail": "I optimized runtime performance and reduced the app size for lower-end phones."
+    }
+  ],
+  "media": [],
+  "links": []
+}

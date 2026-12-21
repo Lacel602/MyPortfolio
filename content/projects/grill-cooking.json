@@ -1,0 +1,58 @@
+{
+  "status": "published",
+  "order": 8,
+  "slug": "grill-cooking",
+  "featured": false,
+  "title": "Grill Cooking - Sort Challenge",
+  "gameGenre": "Puzzle",
+  "genre": "Puzzle · Match-3 skewer sorting",
+  "tags": [
+    "LiveOps",
+    "Puzzle obstacles",
+    "Game modes",
+    "In-app purchases"
+  ],
+  "summary": "A match-3 puzzle played on a barbecue grill. Players sort meat, seafood and vegetables into matching groups on skewers.",
+  "domain": "gameplay",
+  "studio": "Sonat Game Studio",
+  "role": "Unity Developer (Support)",
+  "platform": "Android",
+  "engine": "Unity",
+  "period": [
+    "2025-10",
+    "2025-12"
+  ],
+  "store": {
+    "platform": "android",
+    "url": "https://play.google.com/store/apps/details?id=com.grill.sorting.food.match.puzzle",
+    "status": "live"
+  },
+  "overview": "Each level asks players to rearrange ingredients across skewers. My work expanded the puzzle rules and the activities available between levels.",
+  "ownership": "I supported the Unity team by adding obstacles, a secondary game mode, live events and in-app purchases.",
+  "tech": [
+    "Unity",
+    "C#",
+    "Firebase",
+    "AppsFlyer",
+    "Mobile Ads SDK",
+    "REST API",
+    "DOTween",
+    "Spine"
+  ],
+  "skills": [
+    {
+      "title": "Puzzle design in code",
+      "detail": "I implemented new obstacle systems and a secondary mode for puzzle levels."
+    },
+    {
+      "title": "Online and offline events",
+      "detail": "I built LiveOps features for players with and without an active connection."
+    },
+    {
+      "title": "Shop integration",
+      "detail": "I handled purchase initialization, validation and delivery of the purchased rewards."
+    }
+  ],
+  "media": [],
+  "links": []
+}

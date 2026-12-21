@@ -21,6 +21,11 @@ const sections = [
   ["outcomes", "Outcomes"],
 ] as const;
 const dev = import.meta.env.DEV;
+const month = new Intl.DateTimeFormat("en", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 function Slot({ label, file, video }: { label: string; file: string; video?: boolean }) {
   if (!dev) return null;
@@ -88,10 +93,16 @@ export default function Showcase({ entry }: { entry: Entry }) {
   const previous = projects[(index - 1 + projects.length) % projects.length];
   const next = projects[(index + 1) % projects.length];
   const facts = [
+    ["Studio", entry.studio],
     ["Role", entry.role],
     ["Platform", entry.platform],
     ["Engine", entry.engine],
-    ["Year", entry.year],
+    entry.period
+      ? [
+          "Period",
+          entry.period.map((date) => month.format(new Date(date + "-01"))).join(" – "),
+        ]
+      : ["Year", entry.year],
     ["Store title", entry.storeName],
   ].filter(([, value]) => copy(value));
   const hasCover = !!asset(entry.cover?.path);

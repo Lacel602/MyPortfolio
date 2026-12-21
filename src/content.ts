@@ -56,6 +56,8 @@ export type Entry = {
   gameGenre?: string;
   engine?: string;
   year?: string;
+  studio?: string;
+  period?: [string, string];
   store?: Store | null;
   storeName?: string;
   icon?: Medium;
@@ -117,6 +119,11 @@ function entries(kind: string) {
     .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 }
 export const projects = entries("projects");
+export function projectYears(project: Entry) {
+  if (!project.period) return project.year ? [project.year] : [];
+  const [start, end] = project.period.map((month) => Number(month.slice(0, 4)));
+  return Array.from({ length: end - start + 1 }, (_, i) => String(start + i));
+}
 export const mediaFolder = (slug: string, kind = "projects") =>
   "assets/" + kind + "/" + slug + "/";
 export const cases = entries("case-studies");
