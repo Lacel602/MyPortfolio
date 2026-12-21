@@ -1,0 +1,120 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from "three";
+import { coast, sites, toWorld } from "./village";
+import { houses, houseToWorld } from "./buildings";
+
+export const FOV = 30;
+const elevation = MathUtils.degToRad(47);
+const azimuth = MathUtils.degToRad(29);
+// The camera always looks along -outward, so cottage doors (which face the
+// camera side) stay readable from every zoom level.
+export const outward = new Vector3().setFromSphericalCoords(1, Math.PI / 2 - elevation, azimuth);
+const right = new Vector3(outward.z, 0, -outward.x).normalize();
+const up = new Vector3().crossVectors(outward, right);
+
+export type Pose = { pos: Vector3; target: Vector3 };
+export const pose = (): Pose => ({ pos: new Vector3(), target: new Vector3() });
+
+const fitPoints: Vector3[] = [];
+for (let k = 0; k < 48; k++) {
+  const a = (k / 48) * Math.PI * 2;
+  const r = coast(a) - 0.2;
+  fitPoints.push(new Vector3(Math.sin(a) * r, 0.1, Math.cos(a) * r));
+}
+houses.forEach((h, i) => fitPoints.push(new Vector3(...houseToWorld(i, [0, h.top, 0]))));
+{
+  const [x, z] = toWorld(1.9, -12.6);
+  fitPoints.push(new Vector3(x, 0, z));
+}
+const d = new Vector3();
+export function overviewPose(aspect: number, out: Pose) {
+  const tanV = Math.tan(MathUtils.degToRad(FOV / 2)) * 0.9;
+  const tanH = tanV * aspect * 1.02;
+  out.target.set(0, 0.8, 0);
+  let D = 0;
+  for (let iter = 0; iter < 3; iter++) {
+    D = 0;
+    for (const p of fitPoints) {
+      d.subVectors(p, out.target);
+      const x = d.dot(right),
+        y = d.dot(up),
+        z = d.dot(outward);
+      D = Math.max(D, z + Math.abs(x) / tanH, z + Math.abs(y) / tanV);
+    }
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
+    for (const p of fitPoints) {
+      d.subVectors(p, out.target);
+      const depth = D - d.dot(outward);
+      const sx = d.dot(right) / (depth * tanH),
+        sy = d.dot(up) / (depth * tanV);
+      minX = Math.min(minX, sx);
+      maxX = Math.max(maxX, sx);
+      minY = Math.min(minY, sy);
+      maxY = Math.max(maxY, sy);
+    }
+    out.target
+      .addScaledVector(right, ((minX + maxX) / 2) * D * tanH)
+      .addScaledVector(up, ((minY + maxY) / 2) * D * tanV);
+  }
+  out.pos.copy(out.target).addScaledVector(outward, D);
+  return out;
+}
+
+export function followPose(player: Vector3, aspect: number, out: Pose) {
+  out.target.set(player.x, player.y + 0.7, player.z);
+  const dist = 18.5 * Math.pow(Math.max(1, 1.3 / aspect), 0.75);
+  out.pos.copy(out.target).addScaledVector(outward, dist);
+  return out;
+}
+
+// Poses for the walk-in: framed square on the door, then pushed through it.
+export function doorPoses(i: number) {
+  const site = sites[i];
+  const h = houses[i];
+  const n = new Vector3(site.fx, 0, site.fz).normalize();
+  const door = new Vector3(...houseToWorld(i, [0, h.doorH * 0.55, h.doorZ]));
+  return {
+    door,
+    normal: n,
+    far: { pos: door.clone().addScaledVector(n, 7.2).add(new Vector3(0, 2.4, 0)), target: door.clone().add(new Vector3(0, 0.35, 0)) },
+    near: { pos: door.clone().addScaledVector(n, 0.5).add(new Vector3(0, 0.04, 0)), target: door.clone().addScaledVector(n, -3) },
+    out: { pos: door.clone().addScaledVector(n, 6).add(new Vector3(0, 3.4, 0)), target: door.clone().addScaledVector(n, 0.9) },
+  };
+}
+
+export function applyPose(camera: PerspectiveCamera, p: Pose) {
+  camera.position.copy(p.pos);
+  camera.lookAt(p.target);
+}
+
+const projected = new Vector3();
+const roofs = houses.map((h, i) => new Vector3(...houseToWorld(i, [0, h.top + 0.3, 0])));
+export function placeSigns(
+  camera: PerspectiveCamera,
+  width: number,
+  height: number,
+  player: Vector3,
+  labels: (HTMLButtonElement | null)[],
+  hidden: boolean,
+) {
+  projected.copy(player).setY(player.y + 0.9).project(camera);
+  const px = (projected.x * 0.5 + 0.5) * width,
+    py = (-projected.y * 0.5 + 0.5) * height;
+  for (let i = 0; i < labels.length; i++) {
+    const sign = labels[i];
+    if (!sign) continue;
+    projected.copy(roofs[i]).project(camera);
+    const x = (projected.x * 0.5 + 0.5) * width,
+      y = (-projected.y * 0.5 + 0.5) * height - 6;
+    const half = sign.offsetWidth / 2;
+    const overlapsPlayer =
+      Math.abs(px - x) < half + 24 && py - y < sign.offsetHeight + 40 && py - y > -10;
+    sign.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+    sign.style.visibility =
+      hidden || projected.z > 1 || overlapsPlayer || x < half || x > width - half || y < sign.offsetHeight + 4 || y > height
+        ? "hidden"
+        : "visible";
+  }
+}

@@ -51,15 +51,16 @@ export default function World() {
   const active = room?.id;
   const select = (id?: string) => {
     if (id && id === active) {
-      document.querySelector<HTMLElement>(".world-panel")?.focus();
+      document.querySelector<HTMLElement>(".world-panel")?.focus({ preventScroll: true });
       return;
     }
     setParams(id ? { room: id } : {}, { replace: true, state: location.state });
   };
   useEffect(() => {
-    if (active) document.querySelector<HTMLElement>(".world-panel")?.focus();
+    // Keep the canvas in view so the walk-in camera move stays visible.
+    if (active) document.querySelector<HTMLElement>(".world-panel")?.focus({ preventScroll: true });
     else if (location.search === "")
-      document.querySelector<HTMLElement>(".world-frame")?.focus();
+      document.querySelector<HTMLElement>(".world-frame")?.focus({ preventScroll: true });
   }, [active]);
   const fallback = (
     <div className="world-message">
@@ -92,8 +93,8 @@ export default function World() {
       </p>
       <h1>Slime Village</h1>
       <p className="muted">
-        Tap the path or use WASD or arrow keys to move. Tap a cottage or press E
-        or Enter at its door.
+        Tap the ground or use WASD / arrow keys to hop around (Shift to run,
+        Space to jump). Tap a building or press E at its door to step inside.
       </p>
       <div className="world-frame" tabIndex={-1}>
         {reduced && !allowMotion ? (
