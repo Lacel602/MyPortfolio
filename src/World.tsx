@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
-import { cases, copy, domains, profile, projects } from "./content";
-import { Cards, Contact, emptyCases, emptyProjects } from "./shared";
+import { cases, domains, projects } from "./content";
+import { About, Cards, Contact, emptyCases, emptyProjects } from "./shared";
 import {
   Component,
   lazy,
@@ -51,16 +51,23 @@ export default function World() {
   const active = room?.id;
   const select = (id?: string) => {
     if (id && id === active) {
-      document.querySelector<HTMLElement>(".world-panel")?.focus({ preventScroll: true });
+      document
+        .querySelector<HTMLElement>(".world-panel")
+        ?.focus({ preventScroll: true });
       return;
     }
     setParams(id ? { room: id } : {}, { replace: true, state: location.state });
   };
   useEffect(() => {
     // Keep the canvas in view so the walk-in camera move stays visible.
-    if (active) document.querySelector<HTMLElement>(".world-panel")?.focus({ preventScroll: true });
+    if (active)
+      document
+        .querySelector<HTMLElement>(".world-panel")
+        ?.focus({ preventScroll: true });
     else if (location.search === "")
-      document.querySelector<HTMLElement>(".world-frame")?.focus({ preventScroll: true });
+      document
+        .querySelector<HTMLElement>(".world-frame")
+        ?.focus({ preventScroll: true });
   }, [active]);
   const fallback = (
     <div className="world-message">
@@ -82,10 +89,7 @@ export default function World() {
     </div>
   );
   const discipline = domains.find((item) => item.id === room?.domain);
-  const list =
-    active === "studio"
-      ? projects
-      : cases.filter((entry) => entry.domain === room?.domain);
+  const studies = cases.filter((entry) => entry.domain === room?.domain);
   return (
     <main id="main" className="shell world">
       <p className="eyebrow">
@@ -152,19 +156,26 @@ export default function World() {
           {discipline && <p>{discipline.terms}</p>}
           {active === "contact" ? (
             <>
-              {copy(profile.about) && <p>{profile.about}</p>}
+              <About />
               <Contact />
             </>
-          ) : list.length ? (
-            <Cards
-              records={list}
-              kind={active === "studio" ? "projects" : "case-studies"}
-              room={active}
-            />
           ) : (
-            <p className="muted">
-              {active === "studio" ? emptyProjects : emptyCases}
-            </p>
+            <>
+              {active === "studio" &&
+                (projects.length ? (
+                  <Cards records={projects} kind="projects" room={active} />
+                ) : (
+                  <p className="muted">{emptyProjects}</p>
+                ))}
+              {active === "studio" && studies.length > 0 && (
+                <h3>Gameplay case studies</h3>
+              )}
+              {studies.length ? (
+                <Cards records={studies} kind="case-studies" room={active} />
+              ) : (
+                active !== "studio" && <p className="muted">{emptyCases}</p>
+              )}
+            </>
           )}
         </section>
       )}

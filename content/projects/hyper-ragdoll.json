@@ -1,0 +1,89 @@
+{
+  "status": "published",
+  "order": 2,
+  "slug": "hyper-ragdoll",
+  "featured": true,
+  "gameGenre": "Physics sandbox",
+  "title": "Ragdoll Realistic Fight Blox",
+  "genre": "Physics sandbox · Active ragdoll",
+  "tags": [
+    "Active ragdoll",
+    "Inverse kinematics",
+    "Joint physics",
+    "Injury simulation",
+    "Custom shaders"
+  ],
+  "summary": "A physics sandbox where active-ragdoll NPCs bruise, burn, break bones and bleed, and react to more than 25 weapons, 20 traps and each other.",
+  "domain": "physics",
+  "role": "Unity Developer",
+  "platform": "iOS",
+  "engine": "Unity 6 · URP",
+  "year": "2026",
+  "store": {
+    "platform": "ios",
+    "url": null,
+    "status": "review"
+  },
+  "overview": "Ragdoll Realistic Fight Blox is a mobile physics playground. The player walks a park map, spawns dummies and tests a hotbar of weapons and gadgets on NPCs whose bodies are fully simulated: a gravity gun, a rope, a katana, a chainsaw, a flamethrower, a railgun, a taser, a void gun, balloons, cuffs and throwables. Traps such as pendulums, presses, crushers, a train, fans, cannons, rockets, toxic liquid, ice, spike pits and a T-rex cage add to it.\n\nNPCs react like people: they limp, crawl, call friends by name for help, faint from blood loss, get carried off by medics on stretchers, are buried in the cemetery and can come back as zombies. K.O. counts unlock new weapons.",
+  "ownership": null,
+  "systems": "• Active ragdoll: every bone switches between Animated, Partial (hit regions simulated, muscles pull back to the animation), Full (passive or muscle-driven) and Blending (the last physics pose fades back into the animation).\n• NPC brain on a NavMeshAgent with injury-driven locomotion (limp, crawl on one or both legs), help calls, fear and human-like reaction delays.\n• Injury and vitals: bruise, burn and fracture per body part, open wounds that bleed with a half-life, blood volume, heart rate, cardiac arrest and an ECG monitor UI.\n• X-ray bone break: the skin turns into x-ray film, an internal skeleton shows through, cracks spread from the break and time slows down.\n• Weapons, throwables with trajectory preview, traps, vehicles, medics, stretcher teams, a graveyard and zombies.\n• Map reset without reloading the scene, pooled props, slow motion and run analytics.",
+  "architecture": "A RagdollManager ticks every NPC on a per-frame budget: physics reactions happen at once, social reactions come after a short delay. Injury colours go through MaterialPropertyBlocks, and unhurt parts carry no block so they still batch. Wound marks are drawn by a custom NPC skin shader in bind-pose space.\n\nEditor builders generate the ragdoll prefab from the FBX: ConfigurableJoint limits cover every pose in the 15 animation clips plus a margin, so switching a bone to physics never starts outside its limits. Separate setup tools wire weapons, traps, medics, stretchers, vehicles, FX and the SFX library. MapResetter keeps inactive snapshots of NPCs, vehicles, traps and props taken at load and swaps fresh copies in as one group, so references between them stay intact.",
+  "challenges": "Joints snapping or spinning when a bone went physical mid-animation: joint limits were derived from the full animation range, and axes that don't need to move are locked instead of given tiny cones.\n\nSmooth ragdolls in bullet time: SlowMotion scales the physics step with the time scale and runs on unscaled time, so the effect outlasts the slowdown it creates.\n\nLong play sessions on mobile: props live in capped pools with lifetimes, and the map resets in place instead of reloading the scene.",
+  "outcomes": "Grew from a prototype into a full sandbox in about three weeks, with weapon categories, K.O. unlocks, an 8-slot hotbar, a tutorial, ragdoll FX, analytics and ad mediation (AppLovin MAX with Pangle) for iOS.",
+  "tech": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "PhysX (Rigidbody, ConfigurableJoint)",
+    "Active ragdoll",
+    "Two-bone IK",
+    "Custom shaders (X-ray, skin wounds, FX)",
+    "AI Navigation (NavMesh)",
+    "Cinemachine 3",
+    "MaterialPropertyBlock",
+    "Object pooling",
+    "Editor scripting",
+    "Firebase",
+    "AppLovin MAX + Pangle",
+    "Adjust",
+    "AppsFlyer"
+  ],
+  "skills": [
+    {
+      "title": "Active ragdoll physics",
+      "detail": "Per-bone kinematic and simulated modes, muscle strength that follows the animation, partial hit reactions and blending from the physics pose back to the Animator."
+    },
+    {
+      "title": "Injury and medical simulation",
+      "detail": "Per-part bruises, burns and fractures. Bleeding wounds with a half-life, blood volume, heart rate, cardiac arrest and a procedural P-QRS-T ECG line."
+    },
+    {
+      "title": "Gameplay AI",
+      "detail": "NPC brains with injury-aware movement, calls for help, medic and stretcher services, burial and zombie respawn, all budgeted per frame."
+    },
+    {
+      "title": "Shaders and VFX",
+      "detail": "X-ray shell and cracking bone shaders, wound marks in the skin shader, energy, void, lava and liquid FX, blood, gibs and slow-motion impacts."
+    },
+    {
+      "title": "Weapons and interaction",
+      "detail": "More than 25 items: a gravity gun, a rope on a soft-limited joint, melee, guns, throwables with an arc preview, and two-bone IK for aiming and hand placement."
+    },
+    {
+      "title": "Editor pipelines",
+      "detail": "One-click builders for the ragdoll prefab, skeleton, animator, weapons, traps, medics, stretchers, vehicles and the SFX library."
+    },
+    {
+      "title": "Runtime state and memory",
+      "detail": "Scene snapshot and reset without reloading, capped prop pools and stats tracking that also handles apps killed in the background."
+    }
+  ],
+  "galleryAlt": [
+    "Ragdoll NPCs launched by a trap in the park sandbox",
+    "X-ray view of a broken bone during slow motion",
+    "Weapon hotbar and injury panel with the heart monitor"
+  ],
+  "videoAlt": "Ragdoll Realistic Fight Blox gameplay video",
+  "media": [],
+  "links": []
+}

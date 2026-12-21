@@ -1,0 +1,19 @@
+{
+  "status": "published",
+  "slug": "keyboard-gpu-instancing",
+  "order": 4,
+  "featured": true,
+  "domain": "optimization",
+  "project": "kawaii-tower",
+  "title": "Rendering Thousands of Interactive Keyboard Keys",
+  "summary": "Graphics.RenderMeshInstanced draws the keyboard floor in batches. A spatial grid finds the few keys that need to react underfoot.",
+  "problem": "Thousands of keys form a walkable surface across the tower. Each key has its own letter, colour and glow, and must sink under a player’s feet before springing back. Some sections run up a slope.",
+  "solution": "I separated the keys that need drawing from the keys that need motion. A shared mesh and material draw the visible grids. A local lookup finds nearby keys, and an active list keeps each moving key alive until it returns to rest.",
+  "implementation": "At setup, each grid records its base positions, instance matrices and a cell-to-key index. Empty cells keep a sentinel value. For a press, the player position is transformed into grid space, including the inverse slope rotation. Only nearby cells need a distance check. A set prevents two players on the same key from triggering it twice in one frame.\n\nEach active key moves along the surface normal. When it settles, the original matrix is restored and the index leaves the active list. Letters, colours and emission values travel in reusable MaterialPropertyBlock arrays aligned with the matrix range for each call to Graphics.RenderMeshInstanced.\n\nThe submission loop takes up to 1,023 keys at a time. A single grid of 3,000 keys would therefore make three API calls, with 1,023, 1,023 and 954 instances. This example describes the submission loop. The final GPU draw count depends on the rendering passes and hardware.",
+  "tradeoffs": "Large grids need fewer submissions but keep more keys in view as a group. Smaller grids give distance and frustum culling finer control. A grid with a key still moving stays active long enough to finish the release, even if the camera turns away.",
+  "validation": "Cross a batch boundary and check that letters and press colours stay on the correct keys. Walk two characters over the same key, then turn the camera away mid-release. For performance, compare the same camera path with different grid sizes and capture render-thread time, GPU draws and the number of moving keys separately.",
+  "constraints": "The player can cross grid boundaries, several players can overlap, and a press on a ramp must travel into the surface.",
+  "diagnosis": "Instancing addresses the repeated mesh submissions. A full scan for nearby keys would still spend CPU time on the far end of the floor. Even after that scan is removed, visible batches still need their instance data.",
+  "code": "Player position → local cells → nearby keys\n                             → active offsets\n                                      ↓\nGrid matrices + colour + letter + emission\n              ↓\n      RenderMeshInstanced",
+  "lessons": "Three counts describe this system better than a single object count. Visible keys determine the render workload, nearby cells determine the contact checks, and moving keys determine the animation work."
+}

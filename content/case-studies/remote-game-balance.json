@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "remote-game-balance",
+  "order": 25,
+  "domain": "liveops",
+  "project": [
+    "steal-an-egg",
+    "hide-and-seek"
+  ],
+  "title": "Tuning Bosses and Player Roles Remotely",
+  "summary": "An arena encounter and a hide-and-seek match expose different decisions to remote configuration.",
+  "problem": "The arena boss has tuning values that can change independently of its behaviour. In Paint Hunt and Hide, the balance question is how often a player enters each role.",
+  "solution": "I exposed encounter settings and role selection to remote configuration while keeping the mechanics of each match in the game.",
+  "implementation": "The arena reads its tuning from remote JSON. In the hide-and-seek game, role selection happens before the scene change. The chosen role travels into the match so the preparation phase, visible objects and HUD agree on the result.",
+  "tradeoffs": "Remote values can change the frequency or difficulty of an existing experience. A new attack or a new role still needs the corresponding client behaviour. A single round also says little about a probability setting.",
+  "validation": "Compare two known boss configurations under the same encounter conditions. For role tuning, count assignments over repeated fresh matches and check that the HUD and spawn state always agree after loading."
+}

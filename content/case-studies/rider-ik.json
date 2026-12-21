@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "rider-ik",
+  "order": 19,
+  "domain": "physics",
+  "project": "bike-skate-obby",
+  "title": "Keeping Hands and Feet on a Moving Bike",
+  "summary": "The pedals turn and the handlebar leans. Two-bone IK keeps the rider connected to both.",
+  "problem": "A fixed riding animation drifts out of phase with pedals driven by the bike. The mismatch is easiest to see from the side as the rider accelerates.",
+  "solution": "I attached foot targets to the moving pedals and hand targets to the handlebar. Two-bone constraints solve the limbs against those contacts.",
+  "implementation": "The simulated crank moves the pedal targets and the bike leans into turns. The rider follows the targets while mounted. As the character dismounts, the constraints blend back toward the underlying animation.",
+  "tradeoffs": "Strong IK weights keep contacts tight but expose unreachable targets and awkward joint angles. A gradual release avoids a hand snapping away from the handlebar.",
+  "validation": "Follow one foot through a full crank rotation at several speeds. Inspect both wrists in a turn and dismount with the pedals at different phases to check the blend."
+}

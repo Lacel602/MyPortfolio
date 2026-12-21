@@ -1,0 +1,18 @@
+{
+  "status": "published",
+  "slug": "active-ragdoll",
+  "order": 3,
+  "featured": true,
+  "domain": "physics",
+  "project": "hyper-ragdoll",
+  "title": "From Animation to Active Ragdoll",
+  "summary": "A hit can knock one arm off course while the rest of the NPC keeps walking. A heavier impact can take the whole body down.",
+  "problem": "Switching the entire NPC to physics on every hit loses the walk cycle. Returning immediately to animation can snap the body back to an unrelated pose.",
+  "solution": "I gave individual bones a path from animation through simulation and back. A partial reaction lets affected bones respond to contact while the remaining pose continues to follow the animation.",
+  "implementation": "In partial mode, a restoring force pulls simulated bones toward the animated pose. Full ragdoll can remain passive or use muscle drive. On recovery, the last simulated pose becomes the starting point for a blend back to the Animator.",
+  "tradeoffs": "Strong muscles preserve the intended pose but can hide the force of a hit. Weak muscles make the impact legible at the cost of a slower recovery. Joint limits also need to admit the pose at the instant of contact.",
+  "validation": "Apply the same hit at different points in a walk cycle. Inspect the first physics frame for a jump in rotation, the untouched leg for continuity and the first recovery frame for a pose discontinuity.",
+  "constraints": "The same character has to support local reactions, full collapse and slow-motion playback.",
+  "code": "Animated → Partial → Blending → Animated\n               ↓          ↑\n              Full ───────┘",
+  "lessons": "The most revealing frames were the handoffs. A convincing fall could still look wrong if the shoulder jumped on the first simulated frame."
+}

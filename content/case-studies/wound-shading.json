@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "wound-shading",
+  "order": 14,
+  "domain": "rendering",
+  "project": "hyper-ragdoll",
+  "title": "Keeping Wounds Attached to Moving Skin",
+  "summary": "Marks placed in bind-pose space travel with the limb as an NPC moves from animation into physics.",
+  "problem": "A mark that looks correct at the instant of contact can appear to slide across a moving arm. Creating a separate material for every injury would also multiply the number of material instances.",
+  "solution": "I kept wound placement in the character’s bind-pose space and passed injury colours to the affected renderer through a MaterialPropertyBlock.",
+  "implementation": "The skin shader evaluates the mark in the reference pose. The visible surface can bend and follow the ragdoll while the mark keeps its position on the body. Uninjured parts retain their original renderer state without a property block.",
+  "tradeoffs": "Per-renderer overrides keep the shared material intact, but can change how renderers batch. Leaving untouched parts alone limits that cost to the places where a visual change is needed.",
+  "validation": "Place a mark near an elbow, flex the arm and switch to ragdoll. Inspect the same spot from several angles. Compare material counts and batching with healthy and injured characters."
+}

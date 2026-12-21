@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "shader-warmup",
+  "order": 5,
+  "featured": true,
+  "domain": "optimization",
+  "project": "steal-an-egg",
+  "title": "Moving Shader Compilation Out of Gameplay",
+  "summary": "First-use shader stalls are especially visible during a reveal. The loading screen gives that work a predictable place to run.",
+  "problem": "The first appearance of a gameplay effect could interrupt an otherwise smooth frame. Replaying the same effect immediately could hide the problem.",
+  "solution": "I collected the variants needed by gameplay scenes and spread their warmup across loading frames. On Vulkan and Metal, device traces also capture the pipeline states used by those scenes.",
+  "implementation": "A ShaderVariantCollection describes the shader variants. GraphicsStateCollections recorded on device supply the additional graphics state for the relevant backends. The loading routine works through small groups so the loading UI has opportunities to redraw.",
+  "tradeoffs": "Compiling more during loading increases startup work. Traces also reflect the paths exercised during capture, so a rare material or a new effect can escape coverage.",
+  "validation": "Compare cold launches on the same device and graphics API. Record loading duration and the frame of the first effect separately. Replay the same path to distinguish first-use work from a sustained GPU cost.",
+  "diagnosis": "The difference between the first and second appearance made first-use compilation a separate concern from the cost of drawing the effect every frame.",
+  "lessons": "A useful warmup trace needs the rare reveal and transition paths as well as the camera view at spawn."
+}

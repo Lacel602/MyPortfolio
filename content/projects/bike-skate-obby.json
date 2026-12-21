@@ -1,0 +1,78 @@
+{
+  "status": "published",
+  "order": 3,
+  "slug": "bike-skate-obby",
+  "featured": true,
+  "gameGenre": "Obby",
+  "title": "Bike & Skate Obby",
+  "genre": "Obby · Bike and roller-skate parkour",
+  "tags": [
+    "Inverse kinematics",
+    "Animation Rigging",
+    "Vehicle controller",
+    "State machine"
+  ],
+  "summary": "An obstacle-course game ridden on a bike or roller skates, with IK-driven riders, vehicle-specific physics and a collect, steal and upgrade loop between runs.",
+  "domain": "gameplay",
+  "role": "Unity Developer",
+  "platform": "iOS",
+  "engine": "Unity 6 · URP",
+  "year": "2026",
+  "store": {
+    "platform": "ios",
+    "url": "https://apps.apple.com/us/app/steal-catch-eggs-escape/id6768549204",
+    "status": "live"
+  },
+  "storeName": "Steal & Catch Eggs Escape",
+  "overview": "Bike & Skate Obby lets the player choose a ride on the mode select screen, bike or roller skates, and take it through an obstacle course built for that vehicle. Between runs the player collects characters into display cages, steals from rival bases, sells, upgrades speed and earns idle and offline income, while a boss guards the map.",
+  "ownership": null,
+  "systems": "• Movement framework with swappable motors (foot, bike, roller, climb) on a CharacterController, with acceleration, deceleration and speed upgrades.\n• Separate state machines per ride: bike idle, move and jump; roller idle, move, jump, high jump and falling.\n• Rider IK: Animation Rigging two-bone constraints keep the feet on the pedals and the hands on the handlebar.\n• Vehicle visuals: wheel spin from the linear speed, lean in turns, simulated pedal rotation, trails and a fall trail.\n• Collection economy: rarity-based spawner with modifiers, cages, steal, sell and upgrade interactions, idle money, offline earnings, free gifts and an index.\n• Boss state machine (sleep, wander, chase, attack) and an object pooling manager.",
+  "architecture": "PlayerMovement passes a MotorContext (input, camera-relative direction, speeds and CharacterController velocity) to the active IMotor, and the PlayerStateMachine decides which motor and which jump controller apply. Adding a vehicle means adding a motor, a jump controller and its states, without touching input, camera or UI. The same base is shared across the studio's obby projects.",
+  "challenges": "Wagon-wheel strobing: with the camera locked at 60 fps, fast wheels looked like they spun backwards, so the drawn tire rotation speed is capped.\n\nRiders looking glued on: foot and hand IK targets bind to the moving pedals and handlebar while riding and blend back to the animation when the rider gets off.\n\nJump feel on skates: a jump buffer and a dedicated high-jump state keep jumps responsive on ramps and edges.",
+  "outcomes": "Two playable vehicle modes on one movement framework shared with the studio's other obby games.",
+  "tech": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "CharacterController",
+    "Animation Rigging (Two-Bone IK)",
+    "Cinemachine 3",
+    "AI Navigation",
+    "Addressables",
+    "UniTask",
+    "DOTween",
+    "Firebase Analytics",
+    "AppLovin MAX",
+    "Stylized water shader"
+  ],
+  "skills": [
+    {
+      "title": "Vehicle controllers",
+      "detail": "Bike and roller motors with acceleration curves, speed upgrades, gravity and turn-based lean, all on a CharacterController."
+    },
+    {
+      "title": "Procedural rider animation",
+      "detail": "Two-bone IK that binds feet to the pedals and hands to the handlebar, a simulated pedal crank and wheel spin from speed."
+    },
+    {
+      "title": "Extensible state machines",
+      "detail": "Player states for each ride and a boss AI state machine, built on a shared motor and jump-controller abstraction."
+    },
+    {
+      "title": "Game feel",
+      "detail": "Jump buffering, high jumps, trails, landing and falling effects, and a cap on wheel spin that removes strobing at 60 fps."
+    },
+    {
+      "title": "Idle and collection economy",
+      "detail": "Rarity-weighted spawns, cages, steal and sell loops, upgrades, offline income and gift systems."
+    }
+  ],
+  "galleryAlt": [
+    "Rider pedalling through the bike obby course",
+    "Roller-skate high jump over a gap",
+    "Mode select screen with bike and roller options"
+  ],
+  "videoAlt": "Bike & Skate Obby gameplay video",
+  "media": [],
+  "links": []
+}

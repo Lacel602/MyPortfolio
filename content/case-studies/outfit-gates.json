@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "outfit-gates",
+  "order": 22,
+  "domain": "gameplay",
+  "project": "kawaii-tower",
+  "title": "Building an Outfit One Gate at a Time",
+  "summary": "Players and AI racers use the same accessory gates while keeping their wardrobe choices independent.",
+  "problem": "Shoes, wings, held items and shirts all change a character in different ways. A bot passing through a gate must never overwrite the player’s outfit or unlock history.",
+  "solution": "I split the gate choice from the way each accessory slot updates the avatar. Generated configurations describe the item and the slot handler applies it.",
+  "implementation": "An accessory picker and config generator prepare the catalogue. Gates define which item they offer and whether an ad is required. The player’s accessory service tracks the run, while bots choose their own items without writing to that player state.",
+  "tradeoffs": "A new item can reuse a handler when it follows an existing attachment rule. An item that changes how the avatar is dressed needs a new handler and its own checks.",
+  "validation": "Send a bot and the player through different gates for the same slot. Replace just the player’s shoes, then check the other slots, the bot’s appearance and the player’s unlock data."
+}

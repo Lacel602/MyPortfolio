@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "lacel-bots",
+  "order": 9,
+  "featured": true,
+  "domain": "gameplay",
+  "project": "hide-and-seek",
+  "title": "Building Lacel.Bots",
+  "summary": "A seeker needs a new sense for camouflage. The rest of the bot framework can keep making decisions the same way.",
+  "problem": "Adding paint visibility, noise and different personalities to a single set of hardcoded transitions would tie every new sense to the decision loop.",
+  "solution": "I separated observations, shared knowledge and decisions. BotBrain discovers components implementing IBotSensor. Behaviours read a blackboard and score their own suitability.",
+  "implementation": "CamouflageDetector plugs into the sensor interface. A pure evaluator turns samples into evidence, while behaviours configured through SerializeReference compete for the next action. A shared tick service schedules the brains and an event bus carries changes such as paint noise.",
+  "tradeoffs": "Scoring makes it easy to add a behaviour, but two similar scores can cause rapid switching. Holding cover briefly after a threat disappears gives the bot a more believable commitment to its last decision.",
+  "validation": "Replay a fixed set of observations while varying personality values. Inspect the winning behaviour before and after a noise event, then disable the camouflage sensor and check that the remaining behaviours can still run.",
+  "code": "Sensors → Blackboard → Behaviour scores → Action\n                            ↑\n                   Personality traits",
+  "lessons": "Keeping perception separate from action lets one test answer whether a bot saw the player and another answer whether it chose to pursue."
+}

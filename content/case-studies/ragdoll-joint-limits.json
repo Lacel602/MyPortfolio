@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "ragdoll-joint-limits",
+  "order": 18,
+  "domain": "physics",
+  "project": "hyper-ragdoll",
+  "title": "Deriving Joint Limits from 15 Animation Clips",
+  "summary": "An editor builder uses the poses the NPC actually plays to choose joint limits for physics.",
+  "problem": "Some limbs snapped or spun when they became physical in the middle of an animation. A joint configured from the rest pose alone could start simulation outside its allowed range.",
+  "solution": "I used the full animation set when generating the ragdoll prefab from the character FBX.",
+  "implementation": "The builder covers the joint motion across 15 animation clips, adds a margin and writes the resulting ConfigurableJoint limits. Axes with no intended motion are locked instead of receiving a tiny angular range.",
+  "tradeoffs": "A generous margin tolerates more poses but can allow excessive movement on impact. The generated range also needs another pass whenever the character gains a more extreme animation.",
+  "validation": "Switch to simulation near the extreme poses of each clip. Compare the last animated rotation with the first simulated one and inspect any sudden correction before adding an external force."
+}

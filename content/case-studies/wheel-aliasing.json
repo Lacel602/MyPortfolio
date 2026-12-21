@@ -1,0 +1,15 @@
+{
+  "status": "published",
+  "slug": "wheel-aliasing",
+  "order": 16,
+  "domain": "rendering",
+  "project": "bike-skate-obby",
+  "title": "Why the Bike Wheels Spun Backwards",
+  "summary": "At high speed, a wheel moving forward can appear to reverse. The fix lives in the visual rotation.",
+  "problem": "The bike accelerated correctly, but its wheels appeared to slow down and turn backwards in a 60 fps view.",
+  "solution": "I capped the angular speed used to draw the tyre while leaving the movement motor’s speed unchanged.",
+  "implementation": "The wheel visual derives its rotation from linear speed. Below the visual cap it tracks the bike normally. Above the cap the bike keeps accelerating while the visible pattern advances by a smaller angle between frames.",
+  "tradeoffs": "The visible wheel can slip relative to the ground at high speed. That discrepancy was easier to read than a wheel apparently spinning in reverse.",
+  "validation": "Record a continuous acceleration from the side and step through the frames around the reversal point. Repeat after applying the cap and compare travel distance over the same interval.",
+  "diagnosis": "The repeated tyre pattern gives the eye several possible matches between frames. When the pattern moves far enough, the nearest match can appear to be slightly behind its previous position."
+}

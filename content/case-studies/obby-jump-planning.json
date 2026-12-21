@@ -1,0 +1,16 @@
+{
+  "status": "published",
+  "slug": "obby-jump-planning",
+  "order": 6,
+  "featured": true,
+  "domain": "physics",
+  "project": "kawaii-tower",
+  "title": "Teaching AI to Play an Obstacle Course",
+  "summary": "A route across the tower is only useful if the bot can build enough speed, jump at the right edge and survive the landing.",
+  "problem": "Bots could choose a reachable-looking platform, fall short and immediately try the same jump again. Groups also converged on a single take-off point.",
+  "solution": "I used the NavMesh for planning and the player’s CharacterController movement rules for execution. A jump planner handles the gaps and drops between separate walkable islands.",
+  "implementation": "The planner considers the available run-up and rise time, distributes take-off positions along the edge and temporarily rules out repeatedly failed landing surfaces. When a bot hits a trap, a cached collider lookup identifies the owning hazard so others can wait for it to switch off.",
+  "tradeoffs": "A temporary exclusion lets a bot try another route, but a permanent one could make a platform unreachable after a single bad approach. Shared warnings help a group survive while individual take-off positions keep the racers spread out.",
+  "validation": "Run a short approach, a long approach and a drop to a lower island. Watch where the group takes off. Force a failed landing and check that a later attempt remains possible. Trigger a trap and verify that trailing bots resume when it clears.",
+  "lessons": "A failed jump is useful route information. Keeping that information temporary lets the bot recover when the timing changes."
+}

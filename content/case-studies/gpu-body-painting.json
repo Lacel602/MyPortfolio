@@ -1,0 +1,18 @@
+{
+  "status": "published",
+  "slug": "gpu-body-painting",
+  "order": 1,
+  "featured": true,
+  "domain": "rendering",
+  "project": "hide-and-seek",
+  "title": "GPU Painting on Animated Characters",
+  "summary": "A fast swipe should leave one continuous stroke, even when the character moves between frames.",
+  "problem": "A hider samples a wall colour and paints it onto a moving body. Two defects immediately break the illusion. Paint can land on the wrong part of a bent arm, and a fast swipe can leave a trail of dots.",
+  "solution": "I split picking from painting. A collider snapshot provides the UV at the point of contact. The GPU then stamps the brush into a render texture owned by that character.",
+  "implementation": "To pick a point on the body, I bake the current skinned pose into a mesh for the raycast. For the scenery, the picker samples the source texture at the hit UV with GetPixelBilinear. Neither operation needs a screenshot.\n\nThe brush follows the path between input samples. It places stamps at a fixed spacing, queues them in uniform arrays and submits the stroke work together in one draw for the frame.",
+  "tradeoffs": "Each character needs texture memory, and baking the pose still costs CPU time. Batching the stamps addresses the paint pass. It leaves the cost of finding the right UV as a separate profiling question.",
+  "validation": "Repeat a fast diagonal swipe at two frame rates. Look for gaps, then bend the painted limb and check whether the mark follows the same patch of skin. Inspect the paint pass separately from mesh baking.",
+  "diagnosis": "A ray against a rest-pose mesh can miss the visible elbow entirely. Even a correct hit produces gaps when the brush leaves just one mark per input event.",
+  "code": "Pointer → posed mesh → hit UV\n        → evenly spaced stamps\n        → GPU brush pass → body paint texture",
+  "lessons": "The useful unit for brush spacing is distance along the stroke. Frame count makes the paint quality depend on the device."
+}

@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "x-ray-fractures",
+  "order": 15,
+  "domain": "rendering",
+  "project": "hyper-ragdoll",
+  "title": "Making a Fracture Readable in Slow Motion",
+  "summary": "An X-ray skin effect reveals an internal skeleton while cracks spread from the point of impact.",
+  "problem": "The collision happens quickly and the skin normally hides the affected bone. The effect needs to direct attention to a small part of a moving body.",
+  "solution": "I combined a temporary X-ray surface, a visible skeleton and a local crack effect with a brief slowdown.",
+  "implementation": "The outer skin takes on the appearance of X-ray film. The skeleton provides a reference for the fracture and the crack starts at the break. Slow motion scales the physics step with game time, while its duration follows an unscaled clock.",
+  "tradeoffs": "Slower motion makes a mismatch between bone and skin easier to see. It also gives the effect more screen time, so the transition back to normal speed has to feel deliberate.",
+  "validation": "Trigger fractures at several joints during movement. Inspect skeleton alignment, crack origin and return to normal speed. Repeat at different time scales and compare the real duration of the effect."
+}

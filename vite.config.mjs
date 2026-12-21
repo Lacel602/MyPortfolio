@@ -6,6 +6,46 @@ const clean = (value) =>
   typeof value === "string" &&
   !!value.trim() &&
   !/^(todo\b|draft$)/i.test(value.trim());
+const image = /\.(webp|avif|png|jpe?g|gif)$/i;
+const movie = /\.(mp4|webm)$/i;
+// Discover covers, icons, screenshots and videos for both kinds of entries.
+function discover(record, kind) {
+  const dir = "assets/" + kind + "/" + record.slug;
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) return;
+  const names = readdirSync(dir)
+    .filter((name) => statSync(dir + "/" + name).isFile())
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const cover = names.find((name) => /^cover\./i.test(name) && image.test(name));
+  if (cover && !(record.cover?.path && existsSync(record.cover.path)))
+    record.cover = {
+      path: dir + "/" + cover,
+      alt: record.cover?.alt || record.title + " key art",
+    };
+  const icon = names.find((name) => /^icon\./i.test(name) && image.test(name));
+  if (icon && !(record.icon?.path && existsSync(record.icon.path)))
+    record.icon = { path: dir + "/" + icon, alt: record.title + " app icon" };
+  const listed = new Set((record.media ?? []).map((item) => item?.path));
+  const shots = names.filter(
+    (name) => image.test(name) && name !== cover && name !== icon,
+  );
+  const reels = names.filter((name) => movie.test(name));
+  const found = [
+    ...reels.map((name, i) => {
+      const captions = dir + "/" + name.replace(movie, ".vtt");
+      return {
+        kind: "video",
+        path: dir + "/" + name,
+        alt: (i === 0 && record.videoAlt) || record.title + " gameplay video",
+        ...(existsSync(captions) ? { captions } : {}),
+      };
+    }),
+    ...shots.map((name, i) => ({
+      path: dir + "/" + name,
+      alt: record.galleryAlt?.[i] || record.title + " screenshot " + (i + 1),
+    })),
+  ].filter((item) => !listed.has(item.path));
+  record.media = [...(record.media ?? []), ...found];
+}
 function portfolio(preview) {
   const records = {};
   const media = new Set();
@@ -66,7 +106,8 @@ function portfolio(preview) {
           Number.isFinite(m.baseline) &&
           Number.isFinite(m.final),
       );
-      for (const item of [record.cover, ...(record.media ?? [])]) {
+      discover(record, kind);
+      for (const item of [record.cover, record.icon, ...(record.media ?? [])]) {
         include(item?.path);
         include(item?.captions);
       }

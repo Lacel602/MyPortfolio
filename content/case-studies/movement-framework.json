@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "movement-framework",
+  "order": 21,
+  "domain": "gameplay",
+  "project": [
+    "bike-skate-obby",
+    "kawaii-tower"
+  ],
+  "title": "One Movement Framework for Bikes, Skates and Climbers",
+  "summary": "The same input can drive a bike, a roller skater or a character on a ladder. Each mode owns its movement rules.",
+  "problem": "Skates need a high jump and a forgiving take-off window. A bicycle needs acceleration and lean. A tower climber can move straight from a ladder to a jetpack. Putting all those rules into the input handler would make them hard to reuse.",
+  "solution": "I separated movement intent from the motor that executes it. The active player state selects the motor and jump controller for the current mode.",
+  "implementation": "PlayerMovement assembles a MotorContext with the input, camera-relative direction, speed values and CharacterController velocity. An IMotor consumes that context. The tower uses configurable movement states, while the bike and skates have their own state sequences.",
+  "tradeoffs": "Each new mode needs an explicit handoff. A jump buffered just before a switch can be useful at a ramp edge but surprising when entering a ladder. Those rules belong with the states that accept the action.",
+  "validation": "Exercise idle, movement and jump transitions for both vehicles. Try a jump just before leaving a ramp, then test ladder and jetpack transitions in the tower. Check that the camera and input mapping stay consistent."
+}

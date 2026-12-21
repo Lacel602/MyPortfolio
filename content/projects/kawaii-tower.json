@@ -1,0 +1,91 @@
+{
+  "status": "published",
+  "order": 1,
+  "slug": "kawaii-tower",
+  "featured": true,
+  "gameGenre": "Obby",
+  "title": "Rather Kawaii: Outfit Tower",
+  "genre": "Casual obby · Dress-up tower climb",
+  "tags": [
+    "AI bots",
+    "NavMesh pathfinding",
+    "State machine",
+    "Outfit system",
+    "Mobile optimization",
+    "GPU instancing"
+  ],
+  "summary": "A pastel obstacle tower where every gate you run through changes your outfit, raced against AI climbers across seasonal towers that end in a dance finale.",
+  "domain": "gameplay",
+  "role": "Unity Developer",
+  "platform": "iOS",
+  "engine": "Unity 6 · URP",
+  "year": "2026",
+  "store": {
+    "platform": "ios",
+    "url": "https://apps.apple.com/us/app/rather-kawaii-outfit-tower/id6800943417",
+    "status": "live"
+  },
+  "overview": "Rather Kawaii: Outfit Tower is a mobile obby: the player climbs a cute tower of jumps, ladders, lifts and traps toward the top. Along the route, accessory gates let the player pick hair, glasses, necklaces, shirts, pants, shoes, wings and held items, so the character is dressed piece by piece while climbing. Checkpoints, boosters, teleports, a jetpack and a treadmill keep the run moving, and AI racers climb the same course and wear the same gates.\n\nThe game ships several themed towers (Kawaii, Halloween, Pumpkin, KDA, Makeup and a Christmas tower with snow, a sleigh flyby and a victory dance cutscene).",
+  "ownership": null,
+  "systems": "• Player controller built as a state machine (Idle, Walk, Run, Jump, Fall, Climb, Jetpack, Treadmill, Death) over swappable CharacterController motors and jump controllers configured by ScriptableObjects.\n• Accessory system: per-slot handlers (face, held, shirt, pant, shoe, wing, toggle), generated configs and gates that can be free or ad-locked.\n• AI racers with NavMesh route planning, a jump planner, hazard awareness and pooled spawning.\n• Progression, checkpoints, leaderboard, skin shop, gender swap pads, boosters, online gifts and seasonal maps.",
+  "architecture": "Gameplay runs on a service layer (Services.*): player data, accessories, progression, gates, health, skins, trails, sound, input, tracking, leaderboard and scene loading. Each one is installed once and read by scene components. The bots are a separate module (Brain, Sensor, Motor, Navigator, JumpPlanner) that plans on the NavMesh without moving the CharacterController body, so the same physics drives players and bots.\n\nDisplayers such as skin and brainrot stands register with a central culling manager that checks a fixed budget per tick in round-robin. The per-frame cost stays flat however many stands a map contains.",
+  "challenges": "Bots falling short on gaps: the jump planner computes gap and drop jumps between NavMesh islands from the run-up length and rise time, spreads take-off points along an edge so bots don't queue on one spot, and temporarily skips landing surfaces that keep failing.\n\nBots dying to the same trap: a hazard resolver maps the trigger a bot touched to the trap that owns it (cached per collider), so a shared broadcast can tell other bots to wait until that trap turns off.\n\nFrame time on large seasonal towers: occluder floors, shared duplicate meshes, merged colliders and batching, distance culling on a per-tick budget and a smaller build.",
+  "outcomes": "Released on the App Store at version 1.7, with seasonal content (Halloween and Christmas towers) added through live updates.",
+  "tech": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "Graphics.RenderMeshInstanced",
+    "Cinemachine 3",
+    "AI Navigation (NavMesh)",
+    "Animation Rigging",
+    "Input System",
+    "Addressables",
+    "Timeline",
+    "UniTask",
+    "DOTween",
+    "Firebase (Analytics, Crashlytics, Remote Config)",
+    "AppLovin MAX",
+    "Adjust",
+    "AppsFlyer",
+    "Odin Inspector"
+  ],
+  "skills": [
+    {
+      "title": "Racing AI bots",
+      "detail": "NavMesh route planning separated from the CharacterController body, a jump planner for gaps and drops between NavMesh islands, use of ladders and lifts, trap-aware waiting and pooled bots with lazy and parkour personalities."
+    },
+    {
+      "title": "Data-driven outfit system",
+      "detail": "Accessory gates, slot handlers and generated configs. Bots roll their own accessories without touching the player's run state, so they can show off items the player hasn't bought yet."
+    },
+    {
+      "title": "State-machine character controller",
+      "detail": "Nine movement states over pluggable motors and jump controllers, with input buffering that fixes jumps lost when running over sphere obstacles."
+    },
+    {
+      "title": "Interactive keyboard floors",
+      "detail": "Thousands of keys share a mesh and material through Graphics.RenderMeshInstanced. A spatial grid finds contacts, while an active list updates just the keys pressing down or springing back."
+    },
+    {
+      "title": "Mobile performance",
+      "detail": "Round-robin distance culling on a fixed budget, occluder floors, shared meshes, collider and batching optimisation, build-size reduction and profiling with Build Report."
+    },
+    {
+      "title": "Seasonal live content",
+      "detail": "Halloween and Christmas towers, a dance completion cutscene with a dolly camera, Remote Config tuning, ad mediation and attribution SDKs."
+    },
+    {
+      "title": "Editor tooling",
+      "detail": "Accessory picker window, accessory config generator, gate row aligner, and bot node converter and renumber tools."
+    }
+  ],
+  "galleryAlt": [
+    "Player climbing the pastel Kawaii tower toward an accessory gate",
+    "Choosing between two outfit gates mid-run",
+    "Christmas tower with AI racers and festive decorations"
+  ],
+  "videoAlt": "Rather Kawaii: Outfit Tower gameplay trailer",
+  "media": [],
+  "links": []
+}

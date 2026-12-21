@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "injury-driven-ai",
+  "order": 20,
+  "domain": "physics",
+  "project": "hyper-ragdoll",
+  "title": "How Injuries Change NPC Behaviour",
+  "summary": "A damaged leg changes how an NPC moves. Blood loss can turn a call for help into a rescue.",
+  "problem": "An NPC that runs normally after a leg injury contradicts the visible impact. A single health value also cannot distinguish a local movement problem from a loss of consciousness.",
+  "solution": "I tracked injuries by body part and kept overall vital signs alongside them. The NPC brain uses that state to select movement and social responses.",
+  "implementation": "Affected limbs drive limping or crawling while the NavMeshAgent supplies a route. Open wounds lose blood at a decaying rate. A conscious NPC can call for help, and medics can carry an incapacitated character away on a stretcher.",
+  "tradeoffs": "More injury states create combinations that need a consistent priority. A character that loses consciousness mid-route must give up the walking response even if its destination remains valid.",
+  "validation": "Compare a single leg injury, injuries to both legs and a loss of consciousness during movement. Watch the locomotion change and check which character owns movement during a stretcher pickup."
+}

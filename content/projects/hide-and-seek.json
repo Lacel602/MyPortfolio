@@ -1,0 +1,83 @@
+{
+  "status": "published",
+  "order": 6,
+  "slug": "hide-and-seek",
+  "featured": true,
+  "gameGenre": "Party",
+  "title": "Paint Hunt and Hide",
+  "genre": "Party hide and seek · Paint camouflage",
+  "tags": [
+    "Runtime painting",
+    "Render textures",
+    "Perception AI",
+    "Utility AI"
+  ],
+  "summary": "Hide and seek with paint: hiders pick colours from the level and paint themselves to blend in, while seeker AI judges what it can actually see against what's behind it.",
+  "domain": "physics",
+  "role": "Unity Developer",
+  "platform": "iOS",
+  "engine": "Unity 6 · URP",
+  "year": "2026",
+  "store": {
+    "platform": "ios",
+    "url": "https://apps.apple.com/us/app/paint-hunt-and-hide/id6796022596",
+    "status": "removed"
+  },
+  "overview": "Paint Hunt and Hide is a mobile hide and seek game built around camouflage. Before each match the player is given a role. As a hider, the player picks colours straight from walls, floors and props and paints them onto their own body, then freezes in a spot where they disappear into the scenery. As a seeker, the player hunts painted hiders across the map and tags them before time runs out.\n\nThe other players are AI bots designed to pass as real people: hider bots walk to paint spots, climb into position and hold a pose, and seeker bots search the rooms, listen for noise and only spot a hider whose colours don't match what is behind them. Boosters such as Freeze (stop every seeker for a moment) and rerolling the role with a rewarded ad round out the loop.",
+  "ownership": null,
+  "systems": "• Runtime body painting: brush strokes are rasterised into each character's paint render texture on the GPU, with evenly spaced stamps, a brush library and a colour picker that samples the environment.\n• Camouflage perception: seekers cast rays at sample points on each target's body, compare the colour they see with the colour behind it in HSV, and build certainty over time.\n• Lacel.Bots: a modular fake-player framework with pluggable behaviours, a blackboard, personality traits, humanised imperfection and bot identities (names and skins).\n• Hide and seek match flow: role selection carried across the scene load, objects shown only to one side, hider prepare phase, HUD role counter and results.\n• Seeker pacing: a catch policy spreads the bots' catches across the match, so the round isn't decided in the first seconds.\n• Paint noise: repainting, by the player or a hider bot, makes a noise seekers can hear, so freezing and repainting has a cost.\n• Freeze booster, role reroll, skins and weapons for seekers, several maps with baked NavMeshes, Remote Config role tuning, rating loop and ad mediation.",
+  "architecture": "The paint SDK never touches pixels on the CPU: no SetPixel, Apply or ReadPixels during gameplay. Strokes queue into uniform arrays and become one draw call per frame. On an animated character, UVs come from a baked MeshCollider snapshot of the skinned mesh (BakeMesh), because RaycastHit.textureCoord needs geometry that matches the current pose. The colour picker follows Raycast → MeshCollider → textureCoord → GetPixelBilinear and never reads the frame buffer. Stroke packets and a transport interface are in place for multiplayer sync.\n\nIn Lacel.Bots, BotBrain discovers any component that implements IBotSensor, so the CamouflageDetector was added as a new sense without changing the framework. Behaviours are [SerializeReference] plug-ins that score themselves; there is no enum state machine and no hardcoded transitions. Services are injected, one tick service replaces N Update calls, and an event bus replaces polling. The camouflage scoring (CamouflageEvaluator) is pure maths, separate from the raycasts, so it can be tested in edit mode with a hand-built sample list.",
+  "challenges": "Detection cost on mobile: the sensor runs at a fixed rate instead of every frame, rejects targets outside the vision cone before casting a ray, and cycles through a target's sample points across passes. Two seekers at 5 Hz with 8 body points cost about 160 raycasts a second, far cheaper than rendering a detection camera.\n\nColour matching that feels fair: RGB distance disagrees with the eye (navy and black look the same in a dim room, grey and brown don't), so colours are compared in HSV with brightness down-weighted.\n\nBots that are too good: perfect seekers cleared every hider in the opening seconds. The catch policy paces catches across the match, and bots hold their cover for a while after the danger passes, since popping out the moment a threshold drops gives the bot away.\n\nDotted strokes on slow devices: input is treated as a path and stamps are laid along it at a fixed spacing, so a fast swipe at a low frame rate still draws a solid line.",
+  "outcomes": "Went from paint spot prototype to a release build in about five weeks, with three maps, AI on both sides of the match, boosters, Remote Config role tuning and a rating loop. The paint SDK and the Lacel.Bots framework also ship in the studio's other projects.",
+  "tech": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "Render textures and GPU stroke rasterisation",
+    "Custom paint shaders",
+    "Skinned mesh baking for UV raycasts",
+    "HSV colour perception",
+    "AI Navigation (NavMesh)",
+    "Utility AI with [SerializeReference] behaviours",
+    "Cinemachine 3",
+    "Input System",
+    "Addressables",
+    "Firebase (Analytics, Crashlytics, Remote Config)",
+    "AppLovin MAX + Pangle",
+    "Adjust"
+  ],
+  "skills": [
+    {
+      "title": "GPU paint system",
+      "detail": "Per-character paint render textures, one draw call per frame, evenly spaced stamps, an environment colour picker and correct UVs on animated skinned meshes. No CPU pixel work at all."
+    },
+    {
+      "title": "Camouflage perception AI",
+      "detail": "Seekers sample body points by raycast, compare against the background colour in HSV and build detection certainty over time, on a fixed rate and ray budget."
+    },
+    {
+      "title": "Fake-player bot framework",
+      "detail": "Lacel.Bots: sensors, a blackboard, self-scoring plug-in behaviours, personality traits, identities and a dedicated layer for deliberate imperfection."
+    },
+    {
+      "title": "Game balance through AI",
+      "detail": "A seeker catch schedule, paint noise that gives repainting a cost, bots that commit to their cover, and a Freeze booster."
+    },
+    {
+      "title": "Testable architecture",
+      "detail": "Scoring kept as pure maths separate from Unity queries, injected services, one tick service and an event bus instead of singletons and polling."
+    },
+    {
+      "title": "Editor tooling",
+      "detail": "One-click seeker scene and prefab setup, a paint target inspector, weighted paint spot configs per map and a paint debug overlay."
+    }
+  ],
+  "galleryAlt": [
+    "Hider painted to match a wall, frozen in place",
+    "Picking a colour from the environment with the paint brush",
+    "Seeker hunting through a room for camouflaged hiders"
+  ],
+  "videoAlt": "Paint Hunt and Hide gameplay video",
+  "media": [],
+  "links": []
+}

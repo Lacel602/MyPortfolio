@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "mimic-party-release",
+  "order": 26,
+  "domain": "liveops",
+  "project": "mimic-party",
+  "title": "From Microphone Prototype to Google Play in a Week",
+  "summary": "Mix Voice grew from a recording experiment into a playable party game in about a week.",
+  "problem": "The core interaction depended on a phone microphone. A stalled permission request or a recording that never ended could block every round after it.",
+  "solution": "I built the round around a short sequence the player could understand immediately. Hear the reference, record an imitation, hear it played back on stage and see the score.",
+  "implementation": "Capture handles runtime permission, a timeout and early stop. Bot performances fill the remaining turns, and audience reactions make the result visible. A folder-based pack generator made additional rounds possible without wiring each clip manually. The release also included a tutorial, analytics, consent and configurable ad placements.",
+  "tradeoffs": "Simulated matchmaking and bot performances kept the release focused on the microphone and stage experience. That choice also made it important to vary the other performances and their scores.",
+  "validation": "Run a first install with microphone access allowed, denied and delayed. End one recording early and finish another at full length. Check playback, score display, ad return and the transition into the next round."
+}

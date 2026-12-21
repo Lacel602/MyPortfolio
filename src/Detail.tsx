@@ -1,24 +1,17 @@
 import { Link, useLocation } from "react-router-dom";
-import { cases, copy, projects } from "./content";
-import { Cards, ExternalLinks, Media, Missing, routeFor } from "./shared";
+import { cases, copy, domains, projects, studyProjects } from "./content";
+import { ExternalLinks, Media, Missing, routeFor } from "./shared";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
-const projectSections = [
-  ["overview", "Overview"],
-  ["ownership", "What I owned"],
-  ["systems", "Key systems"],
-  ["architecture", "Architecture and implementation"],
-  ["challenges", "Technical challenges and solutions"],
-  ["outcomes", "Outcomes"],
-] as const;
+import Showcase, { Screenshots } from "./Showcase";
 const caseSections = [
   ["problem", "Problem"],
   ["constraints", "Constraints"],
-  ["diagnosis", "Profiling and diagnosis"],
-  ["tradeoffs", "Alternatives and tradeoffs"],
+  ["diagnosis", "Diagnosis"],
   ["solution", "Solution"],
   ["implementation", "Implementation"],
-  ["validation", "Benchmark and validation"],
+  ["tradeoffs", "Trade-offs"],
+  ["validation", "How to verify"],
   ["lessons", "What I learned"],
 ] as const;
 
@@ -33,8 +26,6 @@ export default function Detail({
   const entry = (isProject ? projects : cases).find(
     (record) => record.slug === slug,
   );
-  const project = projects.find((record) => record.slug === entry?.project);
-  const related = cases.filter((record) => record.project === slug);
   useEffect(() => {
     if (entry) document.title = entry.title + " — Lacel";
     return () => {
@@ -42,6 +33,7 @@ export default function Detail({
     };
   }, [entry]);
   if (!entry) return <Missing />;
+  if (isProject) return <Showcase key={entry.slug} entry={entry} />;
   const metrics = entry.metrics?.filter(
     (metric) =>
       metric.ownerValidated === true &&
@@ -53,23 +45,25 @@ export default function Detail({
   );
   const room = location.state?.room;
   return (
-    <main id="main" className="shell detail">
+    <main id="main" className="shell detail study-detail">
       <Link
         className="text-link"
-        to={room ? "/world?room=" + encodeURIComponent(room) : "/#" + kind}
+        to={
+          room
+            ? "/world?room=" + encodeURIComponent(room)
+            : {
+                pathname: "/case-studies",
+                search: location.state?.["case-studies"],
+              }
+        }
       >
-        {room
-          ? "← Back to village"
-          : isProject
-            ? "← All projects"
-            : "← All case studies"}
+        {room ? "← Back to village" : "← Back to case studies"}
       </Link>
       <p className="eyebrow">
-        {entry.status === "draft"
-          ? "DRAFT PREVIEW"
-          : isProject
-            ? "PROJECT"
-            : "CASE STUDY"}
+        {entry.status === "draft" ? "DRAFT PREVIEW" : "CASE STUDY"}{" "}
+        {entry.order}
+        {" · "}
+        {domains.find((domain) => domain.id === entry.domain)?.title}
       </p>
       <h1>{entry.title}</h1>
       {copy(entry.summary) && <p className="lede">{entry.summary}</p>}
@@ -78,14 +72,27 @@ export default function Detail({
           {[entry.role, entry.platform].filter(copy).join(" / ")}
         </p>
       )}
+      <div className="link-row">
+        {studyProjects(entry).map((project) => (
+          <Link
+            key={project.slug}
+            className="text-link"
+            to={routeFor("projects", project.slug)}
+            state={location.state}
+          >
+            {project.title} ↗
+          </Link>
+        ))}
+      </div>
       <div className="detail-media">
-        <Media key={entry.slug} item={entry.cover} fallback eager />
+        <Screenshots entry={entry} study />
       </div>
       <div className="detail-copy">
-        {(isProject ? projectSections : caseSections).map(([key, label]) => {
+        {caseSections.map(([key, label]) => {
           const diagram =
             key === "implementation" &&
-            (copy(entry.code) || entry.media?.length);
+            (copy(entry.code) ||
+              entry.media?.some((item) => item.kind === "video"));
           const benchmark = key === "validation" && !!metrics?.length;
           return copy(entry[key]) || diagram || benchmark ? (
             <section key={key}>
@@ -98,9 +105,11 @@ export default function Detail({
                       <code>{entry.code}</code>
                     </pre>
                   )}
-                  {entry.media?.map((item) => (
-                    <Media item={item} key={item.path} />
-                  ))}
+                  {entry.media
+                    ?.filter((item) => item.kind === "video")
+                    .map((item) => (
+                      <Media item={item} key={item.path} />
+                    ))}
                 </>
               )}
               {benchmark && (
@@ -122,31 +131,9 @@ export default function Detail({
           ) : null;
         })}
       </div>
-      {isProject && entry.media?.length ? (
-        <div className="detail-media">
-          {entry.media.map((item) => (
-            <Media item={item} key={item.path} />
-          ))}
-        </div>
-      ) : null}
       <div className="link-row">
         <ExternalLinks items={entry.links} />
-        {project && (
-          <Link
-            className="text-link"
-            to={routeFor("projects", project.slug)}
-            state={location.state}
-          >
-            View project ↗
-          </Link>
-        )}
       </div>
-      {isProject && related.length > 0 && (
-        <section className="home-section">
-          <h2>Related case studies</h2>
-          <Cards records={related} kind="case-studies" room={room} />
-        </section>
-      )}
     </main>
   );
 }

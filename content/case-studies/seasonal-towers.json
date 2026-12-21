@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "seasonal-towers",
+  "order": 24,
+  "domain": "liveops",
+  "project": "kawaii-tower",
+  "title": "Shipping Halloween and Christmas Towers",
+  "summary": "Seasonal levels change the route, atmosphere and finale while reusing the systems players already know.",
+  "problem": "A new tower changes where bots jump, where players respawn and which gates they cross. A Christmas finale also needs to take over the camera at the right moment.",
+  "solution": "I kept the shared climb, outfit and progression services in place and authored seasonal routes and presentation around them.",
+  "implementation": "Halloween and Christmas arrived through live updates. The Christmas tower adds snow, a sleigh flyby and a dance finale with a moving camera. Gate tools and navigation node utilities support the new layouts while checkpoints continue to anchor the run.",
+  "tradeoffs": "Reusing movement and progression keeps the controls familiar, but each route still needs its own traversal pass. A visually small change to a platform can invalidate the approach a bot uses for a jump.",
+  "validation": "Start a fresh run and resume at a checkpoint in each tower. Follow a bot through the seasonal route, change clothes near the finish and watch the transition from player camera to finale and back."
+}

@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "predictive-asset-loading",
+  "order": 7,
+  "featured": true,
+  "domain": "optimization",
+  "project": "steal-an-egg",
+  "title": "Predictive Asset Loading with Addressables",
+  "summary": "The first hit on an egg gives the game a head start on loading the monster that will hatch from it.",
+  "problem": "A monster first requested during the reveal competes with the animation that introduces it. Keeping every possible monster in memory would spend resources on creatures the player might never see.",
+  "solution": "I moved the request to the first hits on the egg. Incubating eggs can also request their future monsters, giving the cache time to prepare them before the reveal.",
+  "implementation": "An editor sync step follows the egg configs and assigns each monster its own Addressables bundle. Shared dependencies go into a common bundle. At runtime, MonsterPrefabCache starts loads in parallel and releases entries that the next scene no longer requests.",
+  "tradeoffs": "Some eggs are abandoned after a hit. The earlier request can therefore load a monster that never appears. The useful measurement is how often a prefab is ready at reveal time alongside the memory cost of those unused requests.",
+  "validation": "Track the first hit, load completion and reveal on one timeline. Compare a slow hatch with an immediate break, then leave the scene after hitting several different eggs and inspect which prefabs remain resident.",
+  "code": "First hit ─────── break ─────── reveal\n   └─ request prefab ── ready ─────┘",
+  "lessons": "A gameplay event can be a useful loading signal when it identifies the exact asset the player is likely to see next."
+}

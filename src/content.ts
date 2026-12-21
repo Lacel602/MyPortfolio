@@ -16,6 +16,12 @@ export type Metric = {
   context: string;
   ownerValidated: boolean;
 };
+export type Store = {
+  platform: "ios" | "android";
+  url?: string | null;
+  /** live: on sale · removed: taken down (shown as Not available) · review: awaiting store review */
+  status?: "live" | "removed" | "review";
+};
 export type Entry = {
   slug: string;
   title: string;
@@ -26,7 +32,8 @@ export type Entry = {
   media?: Medium[];
   role?: string;
   platform?: string;
-  project?: string;
+  project?: string | string[];
+  featured?: boolean;
   overview?: string;
   ownership?: string;
   systems?: string;
@@ -44,12 +51,37 @@ export type Entry = {
   code?: string;
   metrics?: Metric[];
   links?: Link[];
+  order?: number;
+  genre?: string;
+  gameGenre?: string;
+  engine?: string;
+  year?: string;
+  store?: Store | null;
+  storeName?: string;
+  icon?: Medium;
+  tags?: string[];
+  tech?: string[];
+  skills?: { title: string; detail: string }[];
+  galleryAlt?: string[];
+  videoAlt?: string;
 };
 const profileData: {
   name: string;
+  fullName: string;
+  location: string;
   headline: string;
   summary: string;
   about?: string | null;
+  education: string;
+  english: string;
+  award: { title: string; game: string; url: string };
+  experience: {
+    company: string;
+    role: string;
+    dates: string;
+    detail?: string;
+  }[];
+  phone?: string | null;
   email?: string | null;
   cv?: string | null;
   socialImage?: string | null;
@@ -81,39 +113,74 @@ export const asset = (path?: string | null) =>
 function entries(kind: string) {
   return Object.entries(records)
     .filter(([path]) => path.startsWith("content/" + kind + "/"))
-    .map(([, entry]) => entry);
+    .map(([, entry]) => entry)
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
 }
 export const projects = entries("projects");
+export const mediaFolder = (slug: string, kind = "projects") =>
+  "assets/" + kind + "/" + slug + "/";
 export const cases = entries("case-studies");
+export function studyProjects(study: Entry) {
+  const slugs = Array.isArray(study.project) ? study.project : [study.project];
+  return projects.filter((project) => slugs.includes(project.slug));
+}
 export const domains = [
   {
     id: "gameplay",
     icon: "◇",
     title: "Gameplay & architecture",
-    terms: "Gameplay systems · State machines · Object pooling",
+    terms: "Unity 2D & 3D · C# · State machines",
+    detail:
+      "I built the puzzle rules and obstacles in Slide Jam and designed a movement system that lets bikes and skates share the same input code.",
+    study: "movement-framework",
   },
   {
     id: "optimization",
     icon: "⌁",
     title: "Optimization & profiling",
-    terms: "Unity Profiler · Memory · Frame pacing",
+    terms: "Unity Profiler · GPU instancing · Addressables",
+    detail:
+      "I profile CPU and memory use on mobile. In Outfit Tower, I used GPU instancing to draw thousands of keys and a spatial grid to find the ones underfoot.",
+    study: "keyboard-gpu-instancing",
   },
   {
     id: "rendering",
     icon: "◈",
     title: "Rendering & VFX",
-    terms: "URP · Shaders · GPU rendering",
+    terms: "URP · Shaders · Photoshop · Spine",
+    detail:
+      "I built a GPU painting system for animated characters. I use Photoshop for VFX textures and UI polish, and animate characters and interfaces with Spine and DOTween.",
+    study: "gpu-body-painting",
   },
   {
     id: "physics",
     icon: "◎",
     title: "Physics & AI",
-    terms: "Ragdolls · AI detection · Navigation",
+    terms: "PhysX · Active ragdolls · NavMesh · IK",
+    detail:
+      "I build characters that react to hits and bots that plan jumps, avoid traps and judge how well a player blends into the scenery.",
+    study: "camouflage-ai",
   },
   {
     id: "liveops",
     icon: "⊞",
     title: "Publishing & live operations",
-    terms: "Mobile releases · Analytics · SDK integration",
+    terms: "Android & iOS · Firebase · AppsFlyer",
+    detail:
+      "I handle mobile builds, analytics, ad mediation and in-app purchases. I use Remote Config to tune live events and Crashlytics to investigate crashes and ANRs.",
+    study: "remote-game-balance",
+  },
+];
+
+export const skills = [
+  ...domains,
+  {
+    id: "tools",
+    icon: "⌘",
+    title: "Tools & automation",
+    terms: "Unity Editor · .NET · Git · Gemini API",
+    detail:
+      "I build editor tools for tasks like aligning gates and generating sound packs from folders. I also built a translation tool with the Gemini API.",
+    study: "unity-editor-tools",
   },
 ];

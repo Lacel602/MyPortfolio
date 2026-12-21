@@ -1,11 +1,33 @@
-import { Link, useLocation } from "react-router-dom";
-import { cases, copy, domains, profile, projects } from "./content";
-import { Cards, Contact, emptyCases, emptyProjects } from "./shared";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
-import { showDrafts } from "./content";
-import { Missing } from "./shared";
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useSearchParams,
+} from "react-router-dom";
+import {
+  cases,
+  copy,
+  domains,
+  profile,
+  projects,
+  showDrafts,
+  skills,
+  type Entry,
+} from "./content";
+import {
+  About,
+  Cards,
+  Contact,
+  emptyCases,
+  emptyProjects,
+  Missing,
+} from "./shared";
 import Detail from "./Detail";
 import World from "./World";
 import "./style.css";
@@ -74,7 +96,12 @@ function Header() {
           {sections.map(([id, label]) => (
             <Link
               key={id}
-              to={"/#" + id}
+              to={
+                location.pathname !== "/" &&
+                (id === "projects" || id === "case-studies")
+                  ? "/" + id
+                  : "/#" + id
+              }
               aria-current={current === id ? "location" : undefined}
               onClick={() => setMenu(false)}
             >
@@ -86,7 +113,9 @@ function Header() {
           className="switch"
           to={world ? back : "/world" + (room ? "?room=" + room : "")}
           state={
-            world ? undefined : { from: location.pathname + location.hash }
+            world
+              ? undefined
+              : { from: location.pathname + location.search + location.hash }
           }
           onClick={() => setMenu(false)}
         >
@@ -98,7 +127,206 @@ function Header() {
   );
 }
 
+function StudyIndex() {
+  const [params] = useSearchParams();
+  const filters = [
+    { id: "all", title: "All", records: cases },
+    {
+      id: "featured",
+      title: "Featured",
+      records: cases.filter((study) => study.featured),
+    },
+    ...domains.map(({ id, title }) => ({
+      id,
+      title,
+      records: cases.filter((study) => study.domain === id),
+    })),
+  ].filter((filter) => filter.records.length);
+  const current =
+    filters.find((filter) => filter.id === params.get("topic")) ?? filters[0];
+  if (!current) return <p className="empty">{emptyCases}</p>;
+  return (
+    <>
+      <nav
+        className="project-tabs study-filters"
+        aria-label="Case study filters"
+      >
+        {filters.map((filter) => (
+          <Link
+            key={filter.id}
+            to={filter.id === "all" ? "/case-studies" : "?topic=" + filter.id}
+            aria-current={filter === current ? "page" : undefined}
+          >
+            {filter.title} · {filter.records.length}
+          </Link>
+        ))}
+      </nav>
+      <Cards records={current.records} kind="case-studies" />
+    </>
+  );
+}
+
+function valuesFor(key: "year" | "platform" | "gameGenre") {
+  return [
+    ...new Set(projects.map((project) => project[key]).filter(copy)),
+  ].sort();
+}
+const projectFilters = [
+  {
+    key: "year",
+    label: "Year",
+    options: valuesFor("year").reverse(),
+    icon: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18",
+  },
+  {
+    key: "platform",
+    label: "Platform",
+    options: valuesFor("platform"),
+    icon: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 17h2",
+  },
+  {
+    key: "gameGenre",
+    label: "Genre",
+    options: valuesFor("gameGenre"),
+    icon: "M7 6h10q3 0 4 5l1 5q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-5q1-5 4-5Zm-1 5h4M8 9v4m7-1h.1M18 10h.1",
+  },
+] as const;
+
+function FilterLabel({ icon, title }: { icon: string; title: string }) {
+  return (
+    <span>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={icon} />
+      </svg>
+      {title}
+    </span>
+  );
+}
+
+function ProjectIndex() {
+  const [params, setParams] = useSearchParams();
+  const oldest = params.get("sort") === "oldest";
+  const records = projects
+    .filter((project) =>
+      projectFilters.every(
+        ({ key }) => !params.get(key) || project[key] === params.get(key),
+      ),
+    )
+    .sort((a, b) => {
+      if (!a.year || !b.year) return Number(!!b.year) - Number(!!a.year);
+      return (Number(b.year) - Number(a.year)) * (oldest ? -1 : 1);
+    });
+  function update(key: string, value: string) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next);
+  }
+  if (!projects.length) return <p className="empty">{emptyProjects}</p>;
+  return (
+    <>
+      <div
+        className="project-filters"
+        role="group"
+        aria-label="Project filters"
+      >
+        {projectFilters.map(({ key, label, options, icon }) => (
+          <label key={key}>
+            <FilterLabel icon={icon} title={label} />
+            <select
+              value={params.get(key) ?? ""}
+              onChange={(e) => update(key, e.target.value)}
+            >
+              <option value="">All {label.toLowerCase()}s</option>
+              {options.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+        ))}
+        <label>
+          <FilterLabel
+            icon="M7 20V4L3 8m4-4 4 4m6-4v16l-4-4m4 4 4-4"
+            title="Sort by"
+          />
+          <select
+            value={oldest ? "oldest" : ""}
+            onChange={(e) => update("sort", e.target.value)}
+          >
+            <option value="">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </label>
+      </div>
+      <div className="results-row">
+        <p className="muted" role="status">
+          {records.length} {records.length === 1 ? "project" : "projects"}
+        </p>
+        {params.size > 0 && (
+          <button className="text-link" onClick={() => setParams({})}>
+            Reset filters
+          </button>
+        )}
+      </div>
+      {records.length ? (
+        <Cards records={records} kind="projects" />
+      ) : (
+        <p className="empty">
+          No projects match these filters. Try a different combination.
+        </p>
+      )}
+    </>
+  );
+}
+
+function Collection({ kind }: { kind: "projects" | "case-studies" }) {
+  const title = kind === "projects" ? "All projects" : "All case studies";
+  useEffect(() => {
+    document.title = title + " — Lacel";
+    return () => {
+      document.title = "Lacel — Game Engineering Lab";
+    };
+  }, [title]);
+  return (
+    <main id="main" className="shell detail collection">
+      <Link className="text-link" to={"/#" + kind}>
+        ← Back to home
+      </Link>
+      <h1>{title}</h1>
+      {kind === "projects" ? <ProjectIndex /> : <StudyIndex />}
+    </main>
+  );
+}
+
+function featured(entries: Entry[]) {
+  const selected = entries.filter((entry) => entry.featured);
+  return (selected.length ? selected : entries).slice(0, 6);
+}
+
 function Home() {
+  const [params] = useSearchParams();
+  const legacyTopic = params.get("studies");
+  if (legacyTopic)
+    return (
+      <Navigate
+        replace
+        to={
+          legacyTopic === "all"
+            ? "/case-studies"
+            : "/case-studies?topic=" + encodeURIComponent(legacyTopic)
+        }
+      />
+    );
   return (
     <main id="main" className="shell">
       <section className="hero">
@@ -153,7 +381,12 @@ function Home() {
         <p className="eyebrow">PROJECT PORTFOLIO</p>
         <h2>Selected projects</h2>
         {projects.length ? (
-          <Cards records={projects} kind="projects" />
+          <>
+            <Cards records={featured(projects)} kind="projects" />
+            <Link className="button secondary view-all" to="/projects">
+              View all projects <span aria-hidden="true">→</span>
+            </Link>
+          </>
         ) : (
           <div className="empty">
             <span aria-hidden="true">◇</span>
@@ -165,7 +398,12 @@ function Home() {
         <p className="eyebrow">TECHNICAL WRITE-UPS</p>
         <h2>Engineering case studies</h2>
         {cases.length ? (
-          <Cards records={cases} kind="case-studies" />
+          <>
+            <Cards records={featured(cases)} kind="case-studies" />
+            <Link className="button secondary view-all" to="/case-studies">
+              View all case studies <span aria-hidden="true">→</span>
+            </Link>
+          </>
         ) : (
           <div className="empty">
             <span aria-hidden="true">⌁</span>
@@ -177,28 +415,36 @@ function Home() {
         <p className="eyebrow">DISCIPLINES</p>
         <h2>Engineering skills</h2>
         <div className="skills">
-          {domains.map((domain) => (
-            <article key={domain.id}>
+          {skills.map((skill) => (
+            <article key={skill.id}>
               <span className="skill-icon" aria-hidden="true">
-                {domain.icon}
+                {skill.icon}
               </span>
-              <h3>{domain.title}</h3>
-              <p>{domain.terms}</p>
+              <h3>{skill.title}</h3>
+              <p className="skill-terms">{skill.terms}</p>
+              <p>{skill.detail}</p>
+              {cases.some((study) => study.slug === skill.study) && (
+                <Link
+                  className="text-link"
+                  to={"/case-studies/" + skill.study}
+                  aria-label={"Read case study on " + skill.title}
+                >
+                  Read case study →
+                </Link>
+              )}
             </article>
           ))}
         </div>
       </section>
-      <section className="home-section about-grid" id="about">
-        <div>
-          <p className="eyebrow">PROFILE</p>
-          <h2>About Lacel</h2>
-          {copy(profile.about) && <p className="muted">{profile.about}</p>}
-        </div>
-        <div id="contact">
-          <p className="eyebrow">CONTACT</p>
-          <h2>Get in touch</h2>
-          <Contact />
-        </div>
+      <section className="home-section" id="about">
+        <p className="eyebrow">PROFILE</p>
+        <h2>About me</h2>
+        <About />
+      </section>
+      <section className="home-section" id="contact">
+        <p className="eyebrow">CONTACT</p>
+        <h2>Get in touch</h2>
+        <Contact />
       </section>
     </main>
   );
@@ -228,6 +474,11 @@ function App() {
       {showDrafts && <div className="draft">Local draft preview</div>}
       <Routes>
         <Route index element={<Home />} />
+        <Route path="/projects" element={<Collection kind="projects" />} />
+        <Route
+          path="/case-studies"
+          element={<Collection kind="case-studies" />}
+        />
         <Route path="/projects/:slug" element={<Detail kind="projects" />} />
         <Route
           path="/case-studies/:slug"

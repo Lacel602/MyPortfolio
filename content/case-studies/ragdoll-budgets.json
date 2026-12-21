@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "ragdoll-budgets",
+  "order": 11,
+  "domain": "optimization",
+  "project": "hyper-ragdoll",
+  "title": "Scaling Active Ragdolls on Mobile",
+  "summary": "An impact needs an immediate response. A nearby NPC can take a moment to notice what happened.",
+  "problem": "A busy sandbox can trigger many physical and social reactions together. A single delayed response policy would make a direct hit feel disconnected from the weapon.",
+  "solution": "I separated immediate physics responses from the work a central RagdollManager schedules across frames.",
+  "implementation": "Contact drives the affected body immediately. The manager budgets NPC updates, allowing reactions such as calling for help to arrive after a short delay. Frequently spawned props live in capped pools and expire after a set lifetime.",
+  "tradeoffs": "Spreading decisions over several frames reduces bursts of AI work. It cannot remove the simulation cost of many bodies in contact. The prop cap also determines how much debris can remain in view.",
+  "validation": "Repeat a crowded encounter with the same weapons. Record contact-to-motion latency, time to a nearby NPC’s reaction, active body count and physics step cost. Continue spawning props until the pool reaches its cap."
+}

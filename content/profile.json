@@ -1,9 +1,44 @@
 {
   "name": "Lacel",
+  "fullName": "Lê Tuấn Dũng",
+  "location": "Hanoi, Vietnam",
   "headline": "Unity Game Developer",
   "summary": "I build gameplay systems and optimize mobile games, with a focus on performance, rendering, and reliable live operations.",
-  "about": "My work spans gameplay architecture, mobile optimization, rendering, physics, and live operations.",
-  "email": null,
-  "cv": null,
+  "about": "I build puzzle and casual games for Android and iOS. I like working on the details players feel straight away, from how a block slides into place to how a character reacts to a hit. I also enjoy co-op games and experimenting with shaders.",
+  "education": "I graduated from FPT University in 2024 with a degree in Software Engineering, specializing in .NET.",
+  "english": "I’m comfortable speaking English and reading technical documentation. I estimate my level at around IELTS 6.5.",
+  "award": {
+    "title": "Second place · Game Jam VN 2024",
+    "game": "Halo Kero",
+    "url": "https://x-manh.itch.io/halo-kero"
+  },
+  "experience": [
+    {
+      "company": "SevenMobi",
+      "role": "Unity Developer",
+      "dates": "Apr 2026 – Dec 2026"
+    },
+    {
+      "company": "Sonat Game Studio",
+      "role": "Unity Developer",
+      "dates": "Feb 2025 – Apr 2026",
+      "detail": "I led development on Slide Jam and was the main developer on Wool Sorting and Flow Out. I also built live events and puzzle obstacles for Grill Cooking."
+    },
+    {
+      "company": "KIS Vietnam Creative",
+      "role": "Unity Developer",
+      "dates": "Feb 2024 – Dec 2024",
+      "detail": "I built puzzle mechanics and physics interactions for mobile games and maintained existing titles."
+    },
+    {
+      "company": "FSOFT · FHN.FLT",
+      "role": "C# Developer Intern",
+      "dates": "Dec 2022 – Jun 2023",
+      "detail": "I helped migrate IBM RPG code and data to C# and worked on backend APIs."
+    }
+  ],
+  "phone": "0388599602",
+  "email": "dunglt2002work@gmail.com",
+  "cv": "assets/LeTuanDung_UnityDeveloper.pdf",
   "socialImage": null
 }

@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "sandbox-map-reset",
+  "order": 12,
+  "domain": "optimization",
+  "project": "hyper-ragdoll",
+  "title": "Resetting a Sandbox Without Reloading the Scene",
+  "summary": "Vehicles, traps, props and NPCs need to return together so references still point to the right objects after a reset.",
+  "problem": "Resetting only transforms leaves behind broken joints, injured NPCs and references to objects that have already been replaced.",
+  "solution": "I captured an inactive copy of the resettable objects at load time. A reset replaces the group together inside the current scene.",
+  "implementation": "MapResetter treats the NPCs, vehicles, traps and props as one set. Cloning them as a group preserves links inside the set, such as a trap’s reference to one of its moving parts.",
+  "tradeoffs": "The inactive snapshot occupies memory throughout play. Replacing the group can still produce a burst of work, and any system outside that group needs special attention if it caches a scene reference.",
+  "validation": "Damage an NPC, displace a vehicle and trigger a trap before resetting. Repeat the sequence and inspect references, object counts and memory after each cycle. Time the reset frame separately from normal gameplay."
+}

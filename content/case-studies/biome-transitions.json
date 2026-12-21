@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "biome-transitions",
+  "order": 13,
+  "domain": "rendering",
+  "project": "steal-an-egg",
+  "title": "Blending Skies Across Biome Boundaries",
+  "summary": "The sky changes with both location and time of day. Post-processing has to follow the same transition.",
+  "problem": "Walking into a different biome can change the horizon, exposure and colour grading together. Switching just the sky leaves the world visibly split between two lighting conditions.",
+  "solution": "I used a runtime skybox material to blend the two areas and an overlay volume to fade in the target post-processing profile.",
+  "implementation": "The skybox samples the day and night cubemaps for both areas. Each pair describes the local time of day, and the area blend moves between those results. The overlay weight follows the area transition. Runtime values stay separate from authored shader assets.",
+  "tradeoffs": "Sampling several cubemaps costs more than displaying one sky. The benefit is most obvious when a player pauses halfway across a boundary at dusk.",
+  "validation": "Cross the same boundary in both directions at noon, dusk and night. Stop halfway to inspect the horizon and exposure, then leave play mode and check that the source assets remain unchanged."
+}

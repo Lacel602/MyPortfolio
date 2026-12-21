@@ -1,0 +1,19 @@
+{
+  "status": "published",
+  "slug": "unity-editor-tools",
+  "order": 23,
+  "domain": "gameplay",
+  "project": [
+    "kawaii-tower",
+    "steal-an-egg",
+    "hyper-ragdoll",
+    "mimic-party"
+  ],
+  "title": "Unity Editor Tools for Repetitive Content Work",
+  "summary": "A sound pack, a monster catalogue and a rig each need a different tool. The common question is which decisions a designer should still make.",
+  "problem": "Linking every asset by hand repeats work and leaves room for missing references. Some tasks follow a rigid naming pattern, while balancing a group of monsters requires human judgement.",
+  "solution": "I automated predictable relationships and kept creative choices visible. A generator can infer a sound pack from folders. A balance editor should let a designer compare values before committing them.",
+  "implementation": "In Mimic Party, one folder per pack and one subfolder per sound supply originals and bot takes. In the egg game, a table groups monster configs by rarity and saves edits explicitly. In the tower, picker and alignment tools place gates. Ragdoll builders wire joints and supporting prefab references.",
+  "tradeoffs": "Generators depend on agreed folder and rig layouts. A dedicated editor costs more to maintain, but becomes worthwhile when the user needs to compare several records before deciding what to change.",
+  "validation": "Generate the same input twice and inspect the output for duplicate entries. Remove a source clip, move an accessory and edit one monster value. Compare the resulting asset changes with the intended scope."
+}

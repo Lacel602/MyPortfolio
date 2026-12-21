@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "believable-bots",
+  "order": 17,
+  "domain": "physics",
+  "project": "hide-and-seek",
+  "title": "Designing Bots That Feel Human",
+  "summary": "A seeker can spot a hider before the round is ready for a catch. A hider can stay nervous after danger passes.",
+  "problem": "Accurate seekers could end a round in the opening seconds. Hiders also gave themselves away by leaving cover the instant a threat score changed.",
+  "solution": "I separated what bots perceive from when they commit to an action. Catch pacing spreads captures through the match and a short hold keeps hiders in cover after danger drops.",
+  "implementation": "Personality traits influence behaviour choices. A seeker receives evidence from sight and paint noise. The catch policy then controls timing, while the hider’s decision to repaint creates a sound other players can exploit.",
+  "tradeoffs": "Too much delay can make a bot look unresponsive. The behaviour still needs to acknowledge a visible player or a nearby sound while the pacing policy governs the eventual catch.",
+  "validation": "Compare the timing of the first and last catches over repeated rounds. Watch one hider after a seeker walks away, then repaint nearby and check that the seeker reacts to the noise."
+}

@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "voice-imitation-scoring",
+  "order": 8,
+  "featured": true,
+  "domain": "gameplay",
+  "project": "mimic-party",
+  "title": "Scoring Voice Imitations Without Machine Learning",
+  "summary": "A short laugh and a drawn-out shout can be equally loud. Their timing gives the scoring system a better clue.",
+  "problem": "The player imitates a short sound into a phone microphone. A useful score should reward the rhythm and shape of the performance, even when the sound contains no words.",
+  "solution": "I compare the loudness pattern, the timing of its peaks and the overall energy. The reference features are computed once per sound, leaving only the player’s recording to analyse each round.",
+  "implementation": "Ten-millisecond RMS windows describe energy over time. The analyser smooths the envelope, separates distinct peaks and normalises the shape to 256 points. Each peak is paired with a nearby reference peak within a tolerance. The active duration ratio scales the final score.",
+  "tradeoffs": "The method captures timing and emphasis. Two voices with very different pitch or timbre can earn similar scores if their loudness patterns match. A separate duration term keeps a compressed imitation from winning on normalised shape alone.",
+  "validation": "Compare an original recording with a quieter copy, a version with one beat shifted and a shortened take. Inspect the three component scores and the duration factor to see which difference changed the result.",
+  "code": "similarity = 0.50 × envelope match\n           + 0.25 × peak match\n           + 0.25 × energy ratio\nscore = 100 × similarity × duration ratio",
+  "lessons": "Keeping the components visible makes it possible to explain a low score in terms of a missed beat, a quiet performance or an early stop."
+}

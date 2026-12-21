@@ -1,0 +1,17 @@
+{
+  "status": "published",
+  "slug": "mobile-ads-game-state",
+  "order": 27,
+  "domain": "liveops",
+  "project": [
+    "mimic-party",
+    "hide-and-seek"
+  ],
+  "title": "Keeping a Match Intact Across Mobile Ads",
+  "summary": "A rewarded role reroll and a mid-show ad both interrupt play. Each needs a clear return point.",
+  "problem": "Mix Voice pauses stage effects at different times, and an ad can interrupt that timing. In Paint Hunt and Hide, a rewarded reroll can change which side the player joins before the match loads.",
+  "solution": "I tied each placement to a specific moment in the game flow. The voice game restores game time after an ad, while the hide-and-seek game resolves the role choice before entering the match.",
+  "implementation": "Mix Voice uses consent handling, ad mediation and remotely configurable placements. Tomato rolls and screen splats use scaled time, so restoring time matters for the next performance. In Paint Hunt and Hide, the selected role accompanies the scene transition and determines the HUD and visible objects.",
+  "tradeoffs": "An ad placement adds another way to leave and resume a sequence. A completed reward, an early dismissal and an unavailable ad each need a clear outcome for the player.",
+  "validation": "Use test placements to cover completion, dismissal and a failed load. Check that stage effects resume, a reward is applied at most once and the next round or scene starts in the expected state."
+}

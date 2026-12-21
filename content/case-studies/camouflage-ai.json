@@ -1,0 +1,18 @@
+{
+  "status": "published",
+  "slug": "camouflage-ai",
+  "order": 2,
+  "featured": true,
+  "domain": "physics",
+  "project": "hide-and-seek",
+  "title": "Building AI That Can See Camouflage",
+  "summary": "Seeker bots compare a hider’s paint with the surface directly behind them, then build confidence over time.",
+  "problem": "A green hider should be difficult to spot against a green wall and easy to spot a few steps away. A simple line-of-sight check treats both situations alike.",
+  "solution": "I gave seekers a camouflage sensor. It rejects targets outside the vision cone, samples visible body points and compares each one with the background from the seeker’s viewpoint.",
+  "implementation": "The sensor runs at a fixed rate and rotates through sample points across passes. A separate evaluator compares colours in HSV, giving brightness less weight. Evidence accumulates over time so a single exposed elbow does not immediately decide the chase.",
+  "tradeoffs": "Fewer samples save raycasts but increase the time it takes to notice a small exposed area. The confidence threshold controls how long the mismatch must persist. The match’s catch schedule is a separate decision.",
+  "validation": "Keep the pose and distance fixed. Change only the wall colour, then expose one limb. Feed the same sample lists to the evaluator in edit mode and compare the confidence curves. Count rays separately as the number of seekers increases.",
+  "diagnosis": "Raw RGB distance overemphasised some changes in brightness. Dark blue and black could look similar in a dim room while the seeker still treated them as distinct.",
+  "code": "Vision cone → visible body points\n            → background samples\n            → HSV differences\n            → confidence over time\n            → search or pursue",
+  "lessons": "Separating the colour calculation from the raycasts made it possible to reproduce a questionable detection without replaying the whole match."
+}

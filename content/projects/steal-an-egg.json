@@ -1,0 +1,84 @@
+{
+  "status": "published",
+  "order": 5,
+  "slug": "steal-an-egg",
+  "featured": true,
+  "gameGenre": "Simulator",
+  "title": "Get Animal Egg Simulator",
+  "genre": "Casual simulator · Steal, hatch and collect",
+  "tags": [
+    "Addressables",
+    "Shader warmup",
+    "Skybox blending",
+    "Boss AI"
+  ],
+  "summary": "Sneak eggs past guardian bosses or smash them with pickaxes, then hatch them into monsters that earn money in your own factory, across biomes that blend from one to the next.",
+  "domain": "rendering",
+  "role": "Unity Developer",
+  "platform": "iOS",
+  "engine": "Unity 6 · URP",
+  "year": "2026",
+  "store": {
+    "platform": "ios",
+    "url": "https://apps.apple.com/us/app/get-animal-egg-simulator/id6813398326",
+    "status": "removed"
+  },
+  "overview": "Get Animal Egg Simulator (Steal an Egg) has two modes. In Steal an Egg, the player trains speed on a treadmill, runs into guarded nests, grabs an egg and carries it home before the guardian boss catches them, while AI players race for the same eggs. In Break an Egg, the player swings upgradable pickaxes at eggs across biomes whose sky and lighting blend into each other. Eggs hatch in the player's factory into monsters that roam, earn idle money and fill a monster index. Bosses, arena events, bubble boosters and timed events such as Halloween and Verity keep the map changing.",
+  "ownership": null,
+  "systems": "• Egg gameplay: health with a minimum hitbox size, idle hops, carrying that keeps the egg's world size when it is re-parented, hatching slots and an egg-opening cutscene.\n• Monster factory: owned pets roam the NavMesh and drive the money clock, and incubating eggs preload the monsters they will hatch.\n• Guardian bosses with sleep, patrol, alert, chase, attack and return states, a red-alert warning and an arena boss tuned by remote JSON.\n• AI players that farm the treadmill, wait at their base, race for dropped eggs, follow players carrying rare eggs and celebrate deliveries.\n• Area environment blending of skyboxes, post-processing and day and night between biomes.\n• Pickaxes, auto-swing, bubble boosters, upgrades, tutorial and live events.",
+  "architecture": "Monsters are loaded by id through Addressables: an editor sync step puts every monster referenced by the egg configs in its own bundle, puts shared assets in one shared bundle, and runs after script reloads and before every build. At runtime MonsterPrefabCache loads prefabs in parallel in the background and releases the ones the next scene doesn't request.\n\nAreaEnvironmentBlender cross-fades between biomes with a runtime blend skybox that samples both areas' day and night cubemaps, and fades the target volume profile in on an overlay volume. Shader assets are never written to at runtime.\n\nShaderWarmup compiles the gameplay scenes' shader variants a few per frame during loading, using a ShaderVariantCollection and GraphicsStateCollections traced on device for Vulkan and Metal pipeline states.",
+  "challenges": "Hitches when an egg hatches: the first hits on an egg start loading the monster it will reveal, so the reveal never waits on disk or memory.\n\nFirst-frame shader stalls on mobile GPUs: variants are prewarmed behind the loading screen.\n\nBalancing many egg and monster configs: a spreadsheet-style editor window edits every monster config side by side, with rarity colours, and saves only when asked.",
+  "outcomes": "Two modes, rotating seasonal events and a shader and Addressables pipeline built for faster loading and lower memory use on mobile.",
+  "tech": [
+    "Unity 6",
+    "C#",
+    "URP",
+    "Addressables",
+    "Shader warmup (ShaderVariantCollection, GraphicsStateCollection)",
+    "Volume post-processing",
+    "Custom skybox blending",
+    "AI Navigation (NavMesh)",
+    "Cinemachine 3",
+    "Timeline",
+    "DOTween",
+    "UniTask",
+    "Firebase (Analytics, Crashlytics, Remote Config)",
+    "AppLovin MAX",
+    "Adjust",
+    "AppsFlyer"
+  ],
+  "skills": [
+    {
+      "title": "Asset streaming and memory",
+      "detail": "One Addressables bundle per monster plus a shared bundle, automated group sync before builds, preloading driven by gameplay and release on scene change."
+    },
+    {
+      "title": "Rendering and atmosphere",
+      "detail": "Cross-faded biome skyboxes, day and night exposure, overlay volume blending and egg, pickaxe and hatch VFX."
+    },
+    {
+      "title": "Shader warmup",
+      "detail": "Gradual variant compilation during loading, aware of the differences between OpenGL ES, Vulkan and Metal."
+    },
+    {
+      "title": "Boss and bot AI",
+      "detail": "Guardian state machines with patrol and alert states, an arena encounter and fake players that act out believable behaviours."
+    },
+    {
+      "title": "Designer tooling",
+      "detail": "A spreadsheet-style editor for monster and egg configs, builders for pickaxe FX and egg-break bursts, and an egg icon capture tool."
+    },
+    {
+      "title": "Live events",
+      "detail": "Halloween and Verity map events with banners, notifications, sounds and index thumbnails, with values tuned through Remote Config."
+    }
+  ],
+  "galleryAlt": [
+    "Player sneaking an egg past the guardian boss",
+    "Breaking a rare egg with an upgraded pickaxe",
+    "Hatched monsters roaming the player's factory"
+  ],
+  "videoAlt": "Get Animal Egg Simulator gameplay video",
+  "media": [],
+  "links": []
+}

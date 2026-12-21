@@ -1,0 +1,14 @@
+{
+  "status": "published",
+  "slug": "tower-culling",
+  "order": 10,
+  "domain": "optimization",
+  "project": "kawaii-tower",
+  "title": "Budgeting Visibility Checks on Large Towers",
+  "summary": "Seasonal towers add more display stands. A rotating queue keeps the number of distance checks per tick predictable.",
+  "problem": "Most stands are several floors away from the player. Checking every display on every frame makes distant content part of the cost of climbing the current floor.",
+  "solution": "I moved stands into a shared culling manager. It checks a fixed number per tick and resumes where it left off.",
+  "implementation": "Each display registers once. The manager walks the list in round-robin order, switching displays according to distance. Floor occluders address visibility between levels, while shared meshes and merged colliders reduce other costs independently.",
+  "tradeoffs": "A longer list increases the delay before a stand gets checked again. In an illustrative queue of 200 stands with 20 checks per tick, one pass takes ten ticks. Fast travel makes this delay especially visible.",
+  "validation": "Count checks per tick while increasing the stand count. Teleport between distant floors and measure how long it takes nearby displays to appear. Check total frame time separately from the manager’s own cost."
+}
