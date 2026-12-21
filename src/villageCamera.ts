@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
-import { berth, coast, pier, sites, toWorld } from "./village";
+import { coast, pier, sites, toWorld } from "./village";
 import { houses, houseToWorld } from "./buildings";
 
 export const FOV = 30;
@@ -23,12 +23,11 @@ for (let k = 0; k < 48; k++) {
 houses.forEach((h, i) => fitPoints.push(new Vector3(...houseToWorld(i, [0, h.top, 0]))));
 for (const [u, v] of [
   [pier.u1 + 0.2, pier.v - 1.5],
-  [12.8, -9.3],
+  [sites[5].u + 3, sites[5].v - 0.85],
 ] as [number, number][]) {
   const [x, z] = toWorld(u, v);
   fitPoints.push(new Vector3(x, 0, z));
 }
-fitPoints.push(new Vector3(berth.x, 0, berth.z));
 const d = new Vector3();
 export function overviewPose(aspect: number, out: Pose) {
   const tanV = Math.tan(MathUtils.degToRad(FOV / 2)) * 0.9;

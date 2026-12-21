@@ -8,7 +8,6 @@ import {
   DirectionalLight,
   DoubleSide,
   Group,
-  IcosahedronGeometry,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -19,16 +18,14 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { Builder } from "./geo";
+import { Builder, type V3 } from "./geo";
 import { houses, houseToWorld } from "./buildings";
 import {
-  berth,
   bushes,
   decor,
   flowers,
   ground,
   halos,
-  pier,
   pond,
   sites,
   stream,
@@ -137,7 +134,6 @@ function House({
       const t = clock.elapsedTime;
       body.current.position.y = Math.sin(t * 1.1) * 0.05;
       body.current.rotation.x = Math.sin(t * 0.9) * 0.035;
-      body.current.rotation.z = Math.sin(t * 0.7 + 1) * 0.02;
     }
     const glow = materials.solid;
     glow.emissiveIntensity += ((hover ? 0.22 : 0) - glow.emissiveIntensity) * (1 - Math.exp(-12 * dt));
@@ -296,145 +292,47 @@ function Bushes({ player, moving }: { player: RefObject<Vector3>; moving: RefObj
   );
 }
 
-/* --------------------------- Boat and gulls ------------------------- */
-const bezier = (a: number[], b: number[], c: number[], d: number[], t: number) =>
-  a.map((_, i) => {
-    const u = 1 - t;
-    return u * u * u * a[i] + 3 * u * u * t * b[i] + 3 * u * t * t * c[i] + t * t * t * d[i];
-  });
-const W = (u: number, v: number) => toWorld(u, v);
-// The fishing boat runs in to the far side of the pier head and backs out again.
-const bv = pier.v + pier.half + 0.82;
-const route = {
-  inbound: [W(26, 0), W(19, -2.5), W(16.5, bv), [berth.x, berth.z]],
-  outbound: [[berth.x, berth.z], W(16.5, bv), W(18, -2.5), W(26, 2)],
-};
-const CYCLE = 30;
-const TAU = Math.PI * 2;
-function Boat() {
-  const boat = useRef<Group>(null!);
-  const sail = useRef<Group>(null!);
-  const wake = useRef<Group>(null!);
-  const last = useRef({ phase: 0, yaw: berth.yaw, x: 0, z: 0 });
-  const geometry = useMemo(() => {
-    const b = new Builder();
-    b.push(
-      new IcosahedronGeometry(1, 2).scale(0.72, 0.42, 1.55),
-      [0, 0, 0],
-      "#8a4b2b",
-    );
-    b.box([0, 0.02, 0], [1.38, 0.08, 2.9], "#c98d58");
-    b.box([0, 0.12, 0], [1.46, 0.1, 3.0], "#3c7be0");
-    b.box([0, 0.38, -0.85], [0.9, 0.55, 0.9], "#f2e6c8");
-    b.box([0, 0.7, -0.85], [1.05, 0.08, 1.05], "#c0563f", [0, 0, 0]);
-    b.cyl([0, 1.45, 0.25], 0.05, 0.06, 2.8, "#6a3f2a", 8);
-    b.box([0, 0.68, -0.4], [0.06, 0.06, 1.4], "#6a3f2a");
-    b.box([0, 2.95, 0.25], [0.02, 0.18, 0.32], "#ff5350");
-    b.cyl([0, 0.3, -1.45], 0.06, 0.06, 0.3, "#3b3540", 6);
-    for (const s of [-1, 1]) b.torus([s * 0.74, 0.0, 0.6], 0.16, 0.05, "#fff4e0", Math.PI * 2, [0, Math.PI / 2, 0], [5, 12]);
-    return b.finish()!;
-  }, []);
-  const sailGeometry = useMemo(() => {
-    // A billowed triangular sail: a bent grid trailing aft of the mast.
-    const pts: number[] = [];
-    const rows = 8,
-      cols = 4,
-      height = 2.2,
-      foot = 1.3;
-    const v = (x: number, y: number) => {
-      const width = Math.max(0.01, (1 - y / height) * foot);
-      return [Math.sin((x / width) * Math.PI) * 0.25 * (1 - y / height), y, -x];
-    };
-    for (let r = 0; r < rows; r++) {
-      const y0 = (r / rows) * height,
-        y1 = ((r + 1) / rows) * height;
-      const w0 = (1 - r / rows) * foot,
-        w1 = (1 - (r + 1) / rows) * foot;
-      for (let c = 0; c < cols; c++) {
-        const a0 = (c / cols) * w0,
-          b0 = ((c + 1) / cols) * w0,
-          a1 = (c / cols) * w1,
-          b1 = ((c + 1) / cols) * w1;
-        pts.push(...v(a0, y0), ...v(b0, y0), ...v(a1, y1), ...v(b0, y0), ...v(b1, y1), ...v(a1, y1));
-      }
-    }
-    const geo = new BufferGeometry();
-    geo.setAttribute("position", new Float32BufferAttribute(pts, 3));
-    geo.computeVertexNormals();
-    return geo;
-  }, []);
-  useFrame(({ clock }) => {
-    const time = clock.elapsedTime + 4;
-    const t = time % CYCLE;
-    const g = boat.current;
-    let x = berth.x,
-      z = berth.z,
-      yaw = berth.yaw,
-      sailUp = 1;
-    if (t < 9) {
-      const s = 1 - Math.pow(1 - t / 9, 3);
-      [x, z] = bezier(route.inbound[0], route.inbound[1], route.inbound[2], route.inbound[3], s);
-      const [nx, nz] = bezier(route.inbound[0], route.inbound[1], route.inbound[2], route.inbound[3], Math.min(1, s + 0.01));
-      if (s < 0.995) yaw = Math.atan2(nx - x, nz - z);
-      sailUp = 1 - Math.max(0, (t - 6.5) / 2.5);
-    } else if (t < 17) {
-      sailUp = 0;
-    } else if (t < 25) {
-      const k = (t - 17) / 8;
-      const s = k * k * (3 - 2 * k);
-      [x, z] = bezier(route.outbound[0], route.outbound[1], route.outbound[2], route.outbound[3], s);
-      const [nx, nz] = bezier(route.outbound[0], route.outbound[1], route.outbound[2], route.outbound[3], Math.min(1, s + 0.01));
-      // Back away from the dock first, then swing the bow round to the open sea.
-      const travel = Math.atan2(nx - x, nz - z);
-      const docked = berth.yaw;
-      const q = Math.min(1, Math.max(0, (k - 0.1) / 0.45));
-      const turn = q * q * (3 - 2 * q);
-      const diff = (((travel - docked) % TAU) + TAU) % TAU;
-      yaw = docked + diff * turn;
-      sailUp = Math.min(1, Math.max(0, (k - 0.3) / 0.3));
-    } else {
-      [x, z] = route.outbound[3];
-      sailUp = 1;
-    }
-    if (t >= 9 && t < 9.05 && last.current.phase < 9) sound.bell();
-    last.current.phase = t;
-    const speed = Math.hypot(x - last.current.x, z - last.current.z);
-    last.current.x = x;
-    last.current.z = z;
-    g.position.set(x, -0.42 + Math.sin(time * 1.7) * 0.05, z);
-    g.rotation.set(Math.sin(time * 1.3) * 0.04, yaw, Math.sin(time * 1.1) * 0.05);
-    g.visible = t < 25.5;
-    sail.current.scale.set(1, 0.08 + 0.92 * sailUp, 1);
-    sail.current.rotation.y = Math.sin(time * 0.8) * 0.12;
-    wake.current.scale.setScalar(0.6 + Math.min(1, speed * 30));
-    (wake.current.children[0] as unknown as { material: { opacity: number } }).material.opacity = Math.min(0.55, speed * 18);
-  });
-  return (
-    <group ref={boat}>
-      <mesh geometry={geometry} castShadow>
-        <meshStandardMaterial vertexColors roughness={0.7} />
-      </mesh>
-      <group ref={sail} position={[0, 0.65, 0.3]}>
-        <mesh geometry={sailGeometry} castShadow>
-          <meshStandardMaterial color="#fff8ea" roughness={0.9} side={2} />
-        </mesh>
-      </group>
-      <mesh position={[0, 0.35, -1.48]}>
-        <boxGeometry args={[0.14, 0.18, 0.14]} />
-        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
-      </mesh>
-      <group ref={wake} position={[0, 0.03, 0]}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <ringGeometry args={[1.0, 1.7, 32, 1, Math.PI * 0.15, Math.PI * 0.7]} />
-          <meshBasicMaterial color="#f4ffff" transparent opacity={0} depthWrite={false} />
-        </mesh>
-      </group>
-    </group>
-  );
+/* ------------------------------- Gulls ------------------------------ */
+function buildGull() {
+  const body = new Builder();
+  const white = "#fffdf6", silver = "#c4d4e1", ink = "#283446";
+  body.ball([0, 0, 0], [0.135, 0.12, 0.32], white, undefined, [9, 6]);
+  body.ball([0, 0.052, -0.05], [0.132, 0.086, 0.265], silver, undefined, [8, 5]);
+  body.ball([0, 0.08, 0.26], [0.108, 0.112, 0.128], white, undefined, [9, 6]);
+  body.cyl([0, 0.068, 0.426], 0.014, 0.046, 0.155, "#ffac21", 6, [1.66, 0, 0]);
+  for (const side of [-1, 1]) {
+    body.ball([side * 0.088, 0.11, 0.316], [0.021, 0.023, 0.021], "#172437", undefined, [6, 4]);
+    body.ball([side * 0.06, 0.015, -0.34], [0.068, 0.022, 0.16], white, [0.12, -side * 0.36, 0], [6, 4]);
+  }
+  body.ball([0, 0.02, -0.36], [0.07, 0.024, 0.16], white, [0.12, 0, 0], [6, 4]);
+
+  // One folded surface, mirrored at the shoulders. The dark primaries fan out past the wrist.
+  const wing = new Builder();
+  const panel = (color: string, ...points: V3[]) => {
+    const face = new BufferGeometry();
+    face.setAttribute("position", new Float32BufferAttribute(points.flat(), 3));
+    face.computeVertexNormals();
+    wing.push(face, [0, 0, 0], color);
+  };
+  const front: V3 = [0, 0, 0.15], back: V3 = [0, 0, -0.17];
+  const wrist: V3 = [0.45, 0.15, 0.2], elbow: V3 = [0.36, 0.09, -0.1];
+  const outer: V3 = [0.68, 0.09, 0.08], inner: V3 = [0.57, 0.048, -0.11];
+  const fringe: V3 = [0.34, 0.06, -0.18];
+  panel(silver, front, wrist, elbow, front, elbow, back);
+  panel("#a6bdcf", wrist, outer, elbow, elbow, outer, inner);
+  const edge: V3 = [0.58, 0.025, -0.17];
+  panel(white, back, elbow, fringe, fringe, elbow, inner, fringe, inner, edge);
+  const tips: V3[] = [
+    outer, [0.94, 0, -0.13], [0.81, 0, -0.12], [0.88, -0.02, -0.21],
+    [0.71, 0, -0.15], [0.76, -0.03, -0.22], edge,
+  ];
+  for (let i = 1; i < tips.length; i++) panel(ink, inner, tips[i - 1], tips[i]);
+  return { body: body.finish()!, wing: wing.finish()! };
 }
 
 function Gulls() {
   const group = useRef<Group>(null!);
+  const { body, wing } = useMemo(buildGull, []);
   const birds = useMemo(
     () => [
       { r: 15, h: 7.5, speed: 0.16, phase: 0 },
@@ -450,30 +348,23 @@ function Gulls() {
       const a = t * b.speed + b.phase;
       bird.position.set(Math.sin(a) * b.r, b.h + Math.sin(t * 0.7 + i) * 0.4, Math.cos(a) * b.r);
       bird.rotation.set(0, a + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2), Math.sign(b.speed) * -0.25);
-      const flap = Math.sin(t * 7 + i * 2) * 0.55;
-      bird.children[1].rotation.z = flap;
-      bird.children[2].rotation.z = -flap;
+      const beat = Math.max(0, Math.sin(t * 1.6 + i * 2));
+      const flap = Math.sin(t * 7 + i * 2) * (0.06 + 0.48 * beat);
+      bird.children[1].rotation.z = -flap;
+      bird.children[2].rotation.z = flap;
     });
   });
   return (
     <group ref={group}>
       {birds.map((_, i) => (
         <group key={i}>
-          <mesh scale={[0.12, 0.1, 0.32]}>
-            <sphereGeometry args={[1, 8, 6]} />
-            <meshStandardMaterial color="#ffffff" />
+          <mesh geometry={body}>
+            <meshStandardMaterial vertexColors flatShading />
           </mesh>
           {[-1, 1].map((s) => (
-            <group key={s}>
-              <mesh position={[s * 0.38, 0, 0]} rotation={[0, 0, s * 0.15]}>
-                <boxGeometry args={[0.7, 0.02, 0.2]} />
-                <meshStandardMaterial color="#f5f7fa" />
-              </mesh>
-              <mesh position={[s * 0.72, 0.03, -0.02]}>
-                <boxGeometry args={[0.12, 0.022, 0.16]} />
-                <meshStandardMaterial color="#3a3f4a" />
-              </mesh>
-            </group>
+            <mesh key={s} geometry={wing} position={[s * 0.065, 0.055, 0]} scale-x={s}>
+              <meshStandardMaterial vertexColors flatShading side={DoubleSide} />
+            </mesh>
           ))}
         </group>
       ))}
@@ -605,7 +496,6 @@ export default function Village({
         <House key={i} index={i} hover={hover === i} doors={doors} onHover={onHover} onSelect={onSelect} model={models?.[i]} />
       ))}
       <DoorLight doors={doors} />
-      <Boat />
       <Gulls />
       <Smoke sources={smokeSources} />
       <Halos glows={villageGlows} boost={0.7} />

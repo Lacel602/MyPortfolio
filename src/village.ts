@@ -2,7 +2,6 @@ import {
   CanvasTexture,
   CylinderGeometry,
   DodecahedronGeometry,
-  SphereGeometry,
   Color,
   DataTexture,
   LinearFilter,
@@ -70,15 +69,29 @@ function polyline(px: number, pz: number, pts: P2[]) {
 /* ----------------------------- Layout ------------------------------ */
 export const DOOR_Z = [1.7, 1.52, 1.8, 1.58, 1.74, 0.85];
 export const houseRadius = [1.85, 1.95, 1.9, 2.05, 1.9, 0];
+const bridgeStart: P2 = [4.96, -0.68];
+const bridgeEnd: P2 = [7.34, 0.58];
+// Face down the bridge, with the porch just beyond the last plank.
+const lodgeAngle = Math.atan2(bridgeStart[0] - bridgeEnd[0], bridgeEnd[1] - bridgeStart[1]);
+const lodgeSetback = DOOR_Z[3] + 1;
+export const pier = { v: -7.0, half: 0.62, u0: 6.4, u1: 13.4, y: 0.12 };
+const gangwayU = 10;
+const shipV = pier.v - 2.3;
+
 type SiteDef = { u: number; v: number; a: number; color: string; water?: boolean; front?: P2 };
 const siteDefs: SiteDef[] = [
   { u: -8.4, v: 0.2, a: 0.75, color: "#f45144" }, // Studio: windmill on the terrace
   { u: 2.0, v: 8.0, a: -0.2, color: "#4275ed" }, // Optimization: clock tower
   { u: -4.0, v: 7.4, a: 0.3, color: "#a760d7" }, // Rendering: observatory
-  { u: 9.0, v: 1.9, a: -0.6, color: "#1dac96" }, // Physics: lodge past the bridge
+  {
+    u: bridgeEnd[0] - Math.sin(lodgeAngle) * lodgeSetback,
+    v: bridgeEnd[1] + Math.cos(lodgeAngle) * lodgeSetback,
+    a: lodgeAngle,
+    color: "#1dac96",
+  },
   { u: -4.4, v: -5.4, a: 0.9, color: "#f79722" }, // LiveOps: market hall
-  // Contact: a sloop moored alongside the pier; the slime boards from the pier.
-  { u: 10.4, v: -8.45, a: 0, color: "#ea538b", water: true, front: [9.8, -7.0] },
+  // The hull runs along local X, parallel to the pier at zero view angle.
+  { u: 10.4, v: shipV, a: 0, color: "#ea538b", water: true, front: [gangwayU, pier.v] },
 ];
 const plateauEdge = (u: number) =>
   4.3 + 0.55 * Math.sin(0.55 * u + 1) + 0.25 * Math.sin(1.3 * u);
@@ -158,22 +171,14 @@ export const streamLevel = (s: number) => -0.12 - 0.3 * smooth(0.6, 0.9, s);
 export const SPRING_LEVEL = 1.84;
 
 export const bridge = (() => {
-  const a = W([4.96, -0.68]),
-    b = W([7.34, 0.58]);
+  const a = W(bridgeStart),
+    b = W(bridgeEnd);
   return {
     a,
     b,
     len: Math.hypot(b[0] - a[0], b[1] - a[1]),
     yaw: Math.atan2(b[0] - a[0], b[1] - a[1]),
   };
-})();
-// The pier runs along screen-right (u) out to sea at the 4:30 side of the island.
-export const pier = { v: -7.0, half: 0.62, u0: 6.4, u1: 13.4, y: 0.12 };
-// Where the fishing boat ties up: the far side of the pier head, bow toward land.
-export const berth = (() => {
-  const [x, z] = toWorld(13.0, pier.v + pier.half + 0.82);
-  const [dx, dz] = toWorld(-1, 0);
-  return { x, z, yaw: Math.atan2(dx, dz) };
 })();
 
 const plaza = { c: W([0, -0.6]), r: 2.3 };
@@ -185,8 +190,8 @@ const pathDefs: P2[][] = [
   [[-0.6, 5.7], [-1.9, 5.25], front(2)],
   [[-2.0, -1.1], [-3.4, -1.5], [-6.5, -0.7], front(0)],
   [[-6.3, -0.6], [-6.0, 1.8], [-7.6, 2.9], [-7.3, 5.7], [-5.4, 4.95], front(2)],
-  [[2.1, -0.4], [4.96, -0.68]],
-  [[7.34, 0.58], front(3)],
+  [[2.1, -0.4], bridgeStart],
+  [bridgeEnd, front(3)],
   [[1.9, 0.3], [3.5, 1.4]],
 ];
 const paths = pathDefs.map((p) => p.map(W));
@@ -594,25 +599,35 @@ function tree(f: Builder, x: number, z: number, s: number, kind: number) {
     }
 }
 
-function fence(b: Builder, pts: P2[], y0?: number) {
+function fence(b: Builder, pts: P2[]) {
+  // Sink the feet slightly into the triangulated ground at the cliff edges.
+  function post(x: number, z: number) {
+    const y = height(x, z);
+    b.box([x, y + 0.26, z], [0.09, 0.76, 0.09], palette.wood);
+    return y;
+  }
+  let [x, z] = pts[0];
+  let y = post(x, z);
   for (let i = 1; i < pts.length; i++) {
     const [ax, az] = pts[i - 1],
       [bx, bz] = pts[i];
     const len = Math.hypot(bx - ax, bz - az);
     const n = Math.max(1, Math.round(len / 0.7));
     const yaw = Math.atan2(bx - ax, bz - az);
-    for (let k = 0; k <= n; k++) {
-      const x = ax + ((bx - ax) * k) / n,
-        z = az + ((bz - az) * k) / n;
-      const y = y0 ?? height(x, z);
-      b.box([x, y + 0.32, z], [0.09, 0.64, 0.09], palette.wood);
-      if (k < n) {
-        const x2 = ax + ((bx - ax) * (k + 0.5)) / n,
-          z2 = az + ((bz - az) * (k + 0.5)) / n;
-        const y2 = y0 ?? height(x2, z2);
-        for (const ry of [0.24, 0.5])
-          b.box([x2, y2 + ry, z2], [0.05, 0.07, len / n + 0.06], palette.woodLight, [0, yaw, 0]);
-      }
+    for (let k = 1; k <= n; k++) {
+      const nextX = ax + ((bx - ax) * k) / n;
+      const nextZ = az + ((bz - az) * k) / n;
+      const nextY = post(nextX, nextZ);
+      const pitch = Math.atan2(y - nextY, len / n);
+      const span = Math.hypot(len / n, nextY - y);
+      for (const ry of [0.24, 0.5])
+        b.box(
+          [(x + nextX) / 2, (y + nextY) / 2 + ry, (z + nextZ) / 2],
+          [0.05, 0.07, span + 0.06], palette.woodLight, [pitch, yaw, 0],
+        );
+      x = nextX;
+      y = nextY;
+      z = nextZ;
     }
   }
 }
@@ -680,12 +695,12 @@ function buildDecor() {
   }
   // Fences along the cliff tops.
   const tEdge = (v: number): P2 => W([terraceEdge(v) - 0.25, v]);
-  fence(props, [-3.1, -2.6, -2.2].map(tEdge), 1);
-  fence(props, [0.5, 1.5, 2.6, 3.5].map(tEdge), 1);
-  fence(props, [[-11, -3.15], [-9.5, -3.15], [-8, -3.15], [-6.4, -3.15]].map((p) => W(p as P2)), 1);
+  fence(props, [-3.1, -2.6, -2.2].map(tEdge));
+  fence(props, [0.5, 1.5, 2.6, 3.5].map(tEdge));
+  fence(props, [toWorld(-9.4, -3.15), toWorld(-6.4, -3.15)]);
   const pEdge = (u: number): P2 => W([u, plateauEdge(u) + 0.28]);
-  fence(props, [-6.4, -5.2, -4, -2.8, -1.7].map(pEdge), 2);
-  fence(props, [0.5, 1.5, 2.5, 3.6].map(pEdge), 2);
+  fence(props, [-6.4, -5.2, -4, -2.8, -1.7].map(pEdge));
+  fence(props, [0.5, 1.5, 2.5, 3.6].map(pEdge));
 
   // Bridge across the stream.
   {
@@ -714,7 +729,7 @@ function buildDecor() {
     }
     const p1 = frameAt([a[0], 0, a[1]], yaw)(-1.05, 0, -0.35);
     lamp(props, glow, p1[0], p1[2]);
-    const p2 = frameAt([b[0], 0, b[1]], yaw)(1.05, 0, 0.35);
+    const p2 = frameAt([b[0], 0, b[1]], yaw)(1.55, 0, 0);
     lamp(props, glow, p2[0], p2[2]);
   }
 
@@ -750,7 +765,13 @@ function buildDecor() {
       props.cyl(p, 0.07, 0.09, 0.26, palette.iron, 8);
       props.torus([p[0], pier.y + 0.06, p[2]], 0.15, 0.035, "#d8c08a", Math.PI * 2, [Math.PI / 2, 0, 0], [5, 12]);
     }
-    props.box(at(9.8, pier.v - pier.half - 0.35, pier.y + 0.12), [0.5, 0.05, 0.78], palette.woodLight, [0.32, yaw + Math.PI / 2, 0]);
+    const gangwayLength = pier.v - pier.half - (shipV + 0.7);
+    props.box(
+      at(gangwayU, pier.v - pier.half - gangwayLength / 2, pier.y + 0.09),
+      [0.5, 0.05, gangwayLength + 0.1],
+      palette.woodLight,
+      [0.15, yaw + Math.PI / 2, 0],
+    );
     lamp(props, glow, ...(toWorld(pier.u0 + 0.35, pier.v + pier.half + 0.3) as P2));
     const [lx, lz] = toWorld(head + 0.4, pier.v + 1.3);
     lamp(props, glow, lx, lz, pier.y, true);
@@ -787,18 +808,6 @@ function buildDecor() {
       props.box(P(0.17, 1.33, 0.02), [0.02, 0.07, 0.16], "#ffd23f", rot);
       obstacles.push({ x, z, r: 0.2 });
     }
-    // A rowboat pulled up on the cove beach.
-    {
-      const [x, z] = toWorld(0.7, -9.5);
-      const y = height(x, z);
-      const ryaw = Math.atan2(...(toWorld(1, -0.35) as P2));
-      props.push(new SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.42, 0.3, 1.05), [x, y + 0.3, z], "#3c7be0", [0.08, ryaw, 0.1]);
-      props.push(new SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.36, 0.22, 0.95), [x, y + 0.33, z], "#c98d58", [0.08, ryaw, 0.1]);
-      const P = frameAt([x, y, z], ryaw);
-      props.box(P(0, 0.3, 0.1), [0.7, 0.04, 0.16], palette.wood, [0, ryaw, 0.1]);
-      props.cyl(P(0.6, 0.08, 0.2), 0.025, 0.025, 1.2, palette.wood, 5, [Math.PI / 2, ryaw + 0.4, 0]);
-      obstacles.push({ x, z, r: 0.55 });
-    }
   }
 
   // Bench and reeds by the pond, lily pads on top.
@@ -826,7 +835,9 @@ function buildDecor() {
       const ry = height(rx, rz);
       if (ry < -0.2) continue;
       const hgt = 0.4 + rand() * 0.35;
-      foliage.cyl([rx, ry + hgt / 2, rz], 0.012, 0.02, hgt, "#5b8f3a", 4, [rand() * 0.2, 0, rand() * 0.2], 0.6);
+      const tilt: V3 = [rand() * 0.2, 0, rand() * 0.2];
+      if (pathDistance(rx, rz) < 0.8) continue;
+      foliage.cyl([rx, ry + hgt / 2, rz], 0.012, 0.02, hgt, "#5b8f3a", 4, tilt, 0.6);
       if (k % 3 === 0) foliage.cyl([rx, ry + hgt, rz], 0.035, 0.035, 0.14, "#7a4a2a", 6, undefined, 0.8);
     }
   }

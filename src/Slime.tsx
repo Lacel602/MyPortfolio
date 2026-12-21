@@ -1,61 +1,136 @@
 import { shareUniforms } from "./fx";
 import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import {
-  AdditiveBlending,
-  GreaterDepth,
-  Group,
-  LatheGeometry,
-  Mesh,
-  MeshBasicMaterial,
-  MeshPhysicalMaterial,
-  Vector2,
-  type WebGLProgramParametersWithUniforms,
-} from "three";
+import { GreaterDepth, Group, LatheGeometry, Mesh, MeshBasicMaterial, Path } from "three";
 import { contactMap } from "./village";
 
 export type SlimeMotion = { speed: number; jump: boolean; airborne: number };
 export type Activity = "warm" | "read" | "steer";
 
-// A water drop: round, heavy bottom that sits flat, tapering to a soft tip.
-// `until` (0..1) trims the profile from the top down, which opens the bottom.
-function dropGeometry(until = 1, segments = 48) {
-  const steps = 40;
-  const pts: Vector2[] = [];
-  for (let k = steps; k >= 0; k--) {
-    const t = (k / steps) * Math.PI;
-    if (t > until * Math.PI + 1e-6) continue;
-    let y = Math.cos(t);
-    if (y < -0.78) y = -0.78 - (y + 0.78) * 0.35;
-    const tip = Math.pow(Math.sin(t / 2), 1.15);
-    const r = Math.sin(t) * tip * 1.3;
-    pts.push(new Vector2(Math.max(r, k === 0 ? 0 : 1e-4), y * 1.02));
-  }
-  return new LatheGeometry(pts, segments);
-}
-const DROP = dropGeometry();
-const DROP_SHELL = dropGeometry(0.72, 28);
-const EYE_Y = -0.02,
-  EYE_Z = 0.8;
+// A round mochi dome with a flat base and a shallow, soft crown.
+const profile = new Path();
+profile.moveTo(0, -0.62);
+profile.bezierCurveTo(0.61, -0.62, 1.02, -0.53, 1.02, -0.09);
+profile.bezierCurveTo(1.02, 0.31, 0.69, 0.61, 0.32, 0.68);
+profile.bezierCurveTo(0.16, 0.71, 0.13, 0.76, 0, 0.76);
+const points = profile.getPoints(14);
+const DROP = new LatheGeometry(points, 56);
+// Leave the bottom open so the ground never triggers the x-ray.
+const DROP_SHELL = new LatheGeometry(points.slice(10), 32);
 
-const rimVertex = `
- varying vec3 vNormal;
- varying vec3 vView;
- void main(){
-   vec4 mv = modelViewMatrix * vec4(position, 1.);
-   vNormal = normalize(normalMatrix * normal);
-   vView = normalize(-mv.xyz);
-   gl_Position = projectionMatrix * mv;
- }`;
-const rimFragment = `
- uniform vec3 tint;
- uniform float strength;
- varying vec3 vNormal;
- varying vec3 vView;
- void main(){
-   float f = pow(1. - max(dot(normalize(vNormal), normalize(vView)), 0.), 2.6);
-   gl_FragColor = vec4(tint * f * strength, 1.);
- }`;
+const jellyVertex = `
+  uniform float uTime, uWob, uPitch, uLook;
+  varying vec3 vNormal, vFace;
+  varying vec3 vGlass;
+  varying float vFacing;
+  void main() {
+    vec3 p = position;
+    float crest = smoothstep(.26, .76, p.y);
+    p.x += crest * (.03 * sin(uTime * 2.2) + uWob * .095 * sin(uTime * 15.));
+    p.y += crest * (.016 * sin(uTime * 2.6) - .055 * uWob);
+    p.xz *= 1. + sin(p.y * 7. + uTime * 17.) * uWob * .045;
+
+    // Project the face onto the curved front, tilted up for the village camera.
+    vec3 f = position;
+    mat3 basis = mat3(normalize(modelViewMatrix[0].xyz), normalize(modelViewMatrix[1].xyz), normalize(modelViewMatrix[2].xyz));
+    vFacing = basis[2].z;
+    vGlass.xy = (basis * f).xy;
+    f.xz = mat2(cos(uLook), sin(uLook), -sin(uLook), cos(uLook)) * f.xz;
+    f.yz = mat2(cos(uPitch), sin(uPitch), -sin(uPitch), cos(uPitch)) * f.yz;
+    vFace = f;
+    vNormal = normalMatrix * normal;
+
+    // Fit reflections to the rounder silhouette seen from above.
+    float overhead = smoothstep(.25, .72, basis[1].z);
+    vGlass.z = 1. - overhead * mix(.29, .13, smoothstep(-.3, .3, vGlass.y));
+    vGlass.y *= vGlass.z;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+  }`;
+
+const xrayFragment = `
+  void main() {
+    gl_FragColor = vec4(.35, .79, 1., .42);
+    #include <colorspace_fragment>
+  }`;
+
+const jellyFragment = `
+  uniform float uTime, uBlink, uSmile;
+  varying vec3 vNormal, vFace;
+  varying vec3 vGlass;
+  varying float vFacing;
+
+  // Antialias small details even when zoomed out to the village map.
+  float ink(float d) {
+    float aa = max(.001, .55 * fwidth(d));
+    return 1. - smoothstep(-aa, aa, d);
+  }
+
+  vec3 expression(vec3 color) {
+    vec2 p = vFace.xy;
+    vec3 navy = vec3(.001, .009, .155);
+    vec2 eye = vec2(abs(p.x) - .315, p.y - .045);
+    float arch = length(vec2(max(abs(eye.x) - .108, 0.), eye.y + 4. * eye.x * eye.x)) - .022;
+    float oval = length(eye * vec2(1., .66)) - .09;
+    float lid = mix(oval, arch, uBlink);
+    vec3 iris = navy + vec3(0., .048, .32) * smoothstep(.0, .145, -eye.y);
+    float sparkle = ink(length(eye + vec2(.017, -.059)) - .031);
+    color = mix(color, mix(iris, vec3(1.), sparkle * (1. - uBlink)), ink(lid));
+
+    vec2 lip = p + vec2(0., .127);
+    float arc = length(vec2(max(abs(lip.x) - .106, 0.), lip.y - 4. * lip.x * lip.x)) - .021;
+    vec2 openLip = vec2(lip.x, lip.y + .06 - 3.5 * lip.x * lip.x);
+    float grin = length(openLip * vec2(1., openLip.y > 0. ? 2. : 1.02)) - .132;
+    float tongue = ink(length((lip + vec2(0., .132)) * vec2(1., 1.6)) - .086);
+    return mix(color, navy + vec3(.004, .16, .68) * tongue * uSmile, ink(mix(arc, grin, uSmile)));
+  }
+
+  vec3 bubble(vec2 center, float radius) {
+    vec2 q = (vGlass.xy - center) / radius;
+    q.y /= vGlass.z;
+    q.y += .17 * sin(uTime * 1.7 + center.x * 7.);
+    float r = length(q);
+    float shine = ink(length(q - vec2(-.34, .49)) - .21);
+    return ink(r - 1.) * (vec3(.16, .54, .88) * (pow(min(r, 1.), 5.) * .52 + .24 * max(-q.y, 0.))
+                         + shine - vec3(.016, .067, .06));
+  }
+
+  void main() {
+    vec2 p = vGlass.xy;
+    vec3 n = normalize(vNormal);
+    float edge = 1. - clamp(n.z, 0., 1.);
+    float glow = 1. - smoothstep(.0, .98, length((p - vec2(0., .03)) * vec2(1., 1.5)));
+    vec3 color = mix(vec3(.001, .116, .86), vec3(.105, .615, 1.), glow);
+    color += vec3(.06, .27, .32) * smoothstep(.32, .8, edge);
+
+    // Light pooling along the base, with a wavy line refracted through the gel.
+    float wave = p.y + .43 - .125 * sin(4. * p.x + .5 * sin(uTime * 2.));
+    color += vec3(0., .15, .19) * exp(-abs(wave) * 42.);
+    color.g += .07 * smoothstep(-.04, .05, wave);
+    float base = p.y + .56 - .26 * pow(abs(p.x), 3.);
+    float pool = exp(-abs(base) * 19.) * smoothstep(.14, .64, abs(p.x));
+    color += vec3(.12, .86, .52) * pool;
+    color += vec3(.65, .87, 1.) * pow(pool, 3.);
+    color += vec3(.0, .22, .26) * exp(-abs(base - .04) * 11.) * smoothstep(.35, .8, abs(p.x));
+    color += vec3(.0, .27, .32) * exp(-abs(base + .041) * 65.);
+    color += bubble(vec2(-.78, -.15), .106) + bubble(vec2(.66, -.28), .09);
+    color += bubble(vec2(.83, -.04), .057) + bubble(vec2(-.54, -.33), .064);
+    #ifdef RICH
+      color += bubble(vec2(.29, .394), .058) + bubble(vec2(-.69, .084), .045);
+      color += bubble(vec2(.355, -.43), .042) + bubble(vec2(.54, .235), .033);
+    #endif
+
+    vec2 glint = mat2(.875, -.484, .484, .875) * (p - vec2(-.52, .373));
+    float spot = length(glint * vec2(4.35, 18.));
+    float face = smoothstep(.1, .22, vFace.z) * smoothstep(-.38, .02, vFacing);
+    float clearFace = face * (1. - smoothstep(.4, .56, length(vFace.xy * vec2(1., 1.4))));
+    color += (vec3(.28, .56, .68) * exp(-spot * .85) + ink(spot - 1.)) * (1. - clearFace);
+    color += vec3(.19, .35, .52) * smoothstep(.9, 1., dot(n, normalize(vec3(-.42, .84, .37))));
+    vec2 tip = mat2(.84, -.54, .54, .84) * (p - vec2(-.075, .66));
+    color += .85 * ink(length(tip * vec2(1., 3.)) - .064);
+    color = mix(color, expression(color), face);
+    gl_FragColor = vec4(color, 1.);
+    #include <colorspace_fragment>
+  }`;
 
 // Critically-underdamped spring step, semi-implicit Euler.
 function spring(state: { x: number; v: number }, target: number, k: number, c: number, dt: number) {
@@ -80,11 +155,7 @@ export default function Slime({
 }) {
   const body = useRef<Group>(null!);
   const lean = useRef<Group>(null!);
-  const face = useRef<Group>(null!);
-  const eyes = useRef<Group>(null!);
-  const mouth = useRef<Mesh>(null!);
   const shadow = useRef<Mesh>(null!);
-  const bubbles = useRef<Group>(null!);
   const state = useRef({
     t: 0,
     hopping: false,
@@ -100,59 +171,14 @@ export default function Slime({
     lookTarget: 0,
     lookTimer: 3,
   });
-  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uWob: { value: 0 } }), []);
-  const jelly = useMemo(() => {
-    const m = new MeshPhysicalMaterial({
-      color: rich ? "#6fc8ff" : "#4ab0ff",
-      roughness: 0.1,
-      clearcoat: 1,
-      clearcoatRoughness: 0.05,
-      ior: 1.33,
-      emissive: "#0b3d9a",
-      emissiveIntensity: rich ? 0.2 : 0.35,
-      sheen: 0.5,
-      sheenColor: "#c8f6ff",
-      specularIntensity: 1,
-    });
-    if (rich) {
-      m.transmission = 1;
-      m.thickness = 1.1;
-      m.attenuationColor.set("#1d6cff");
-      m.attenuationDistance = 1.3;
-    } else {
-      m.transparent = true;
-      m.opacity = 0.8;
-    }
-    m.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uTime = uniforms.uTime;
-      shader.uniforms.uWob = uniforms.uWob;
-      shader.vertexShader =
-        "uniform float uTime;\nuniform float uWob;\n" +
-        shader.vertexShader.replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-           float wave = sin(position.y * 7. + uTime * 17.) * .5 + sin(position.x * 6. - uTime * 13.) * .5;
-           transformed += normal * wave * uWob * .07;
-           transformed += normal * sin(uTime * 2.4 + position.y * 4.) * .008;`,
-        );
-    };
-    return m;
-  }, [rich, uniforms]);
-  const xrayMaterial = useMemo(
-    () =>
-      new MeshBasicMaterial({
-        color: "#9fe6ff",
-        transparent: true,
-        opacity: 0.42,
-        depthFunc: GreaterDepth,
-        depthWrite: false,
-      }),
-    [],
-  );
-  const rim = useMemo(
-    () => ({ tint: { value: [0.75, 0.95, 1] }, strength: { value: 0.9 } }),
-    [],
-  );
+  const uniforms = useMemo(() => ({
+    uTime: { value: 0 },
+    uWob: { value: 0 },
+    uLook: { value: 0 },
+    uPitch: { value: activity ? 0.12 : 0.68 },
+    uBlink: { value: 0 },
+    uSmile: { value: 0 },
+  }), [activity]);
 
   useFrame((_, frameDt) => {
     if (paused) return;
@@ -200,9 +226,9 @@ export default function Slime({
     uniforms.uWob.value = s.wobble;
     // Blink, glance around while idle, open the mouth mid-air.
     s.blink -= dt;
-    const closing = s.blink < 0.12 ? Math.abs(s.blink - 0.06) / 0.06 : 1;
+    const blink = Math.max(0, 1 - Math.abs(s.blink - 0.06) / 0.06);
     if (s.blink < 0) s.blink = 1.8 + Math.random() * 3.2;
-    eyes.current.scale.y = Math.max(0.1, closing) * (s.big && s.hopping ? 1.2 : 1);
+    uniforms.uBlink.value = activity === "warm" ? 1 : blink;
     s.lookTimer -= dt;
     if (s.lookTimer < 0) {
       s.lookTimer = 1.5 + Math.random() * 3;
@@ -210,36 +236,24 @@ export default function Slime({
     }
     if (speed > 0.05 || activity) s.lookTarget = 0;
     s.look += (s.lookTarget - s.look) * (1 - Math.exp(-6 * dt));
-    face.current.rotation.set(0, s.look * 0.35, 0);
-    eyes.current.position.set(s.look * 0.08, EYE_Y, EYE_Z);
-    mouth.current.scale.set(1, 1 + Math.min(1.6, y * 1.8), 1);
-    // Activities inside the houses.
+    uniforms.uLook.value = s.look * 0.44;
+    uniforms.uSmile.value = Math.min(1, y * 3);
     if (activity === "warm") {
-      // Eyes shut in contentment, a slow sway in the firelight.
-      eyes.current.scale.y = 0.16;
       lean.current.rotation.z = Math.sin(s.t * 1.1) * 0.06;
       lean.current.rotation.x = 0.04;
       body.current.scale.y *= 0.97 + 0.03 * Math.sin(s.t * 1.6);
-      mouth.current.scale.set(1.2, 0.6, 1);
     } else if (activity === "read") {
-      // Head down over the book, eyes skimming left to right, a nod per page.
       const line = (s.t * 0.45) % 1;
-      face.current.rotation.x = 0.22 + Math.max(0, Math.sin(s.t * 0.9)) * 0.04;
-      eyes.current.position.set(-0.07 + line * 0.14, EYE_Y - 0.05, EYE_Z);
+      // Keep both eyes above the book as the head nods.
+      uniforms.uPitch.value = 0.34 - Math.max(0, Math.sin(s.t * 0.9)) * 0.04;
+      uniforms.uLook.value = (line - 0.5) * 0.21;
       lean.current.rotation.x = 0.1;
-      mouth.current.scale.set(0.8, 0.5, 1);
     } else if (activity === "steer") {
-      // Rolling with the swell and leaning into the turns of the wheel.
       lean.current.rotation.z = Math.sin(s.t * 0.8) * 0.12;
       lean.current.rotation.x = -0.05 + Math.sin(s.t * 0.55) * 0.03;
-      face.current.rotation.y = Math.sin(s.t * 0.8) * 0.15;
-      mouth.current.scale.set(1.25, 1.1, 1);
+      uniforms.uLook.value = Math.sin(s.t * 0.8) * 0.15;
+      uniforms.uSmile.value = 1;
     }
-    bubbles.current.children.forEach((b, i) => {
-      const life = (s.t * (0.18 + i * 0.05) + i * 0.27) % 1;
-      b.position.set(Math.sin(i * 2.1 + s.t) * 0.28, 0.25 + life * 0.85, Math.cos(i * 1.7) * 0.25);
-      b.scale.setScalar(0.5 + life * 0.6);
-    });
     const lift = Math.min(1, y / 1.2);
     shadow.current.scale.setScalar(1 - 0.4 * lift);
     (shadow.current.material as MeshBasicMaterial).opacity = 0.45 * (1 - 0.6 * lift);
@@ -253,70 +267,29 @@ export default function Slime({
       </mesh>
       <group ref={body}>
         <group ref={lean}>
-          <group position={[0, 0.86, 0]}>
-            <mesh geometry={DROP} castShadow material={jelly} />
-            <mesh geometry={DROP} scale={1.025} renderOrder={3}>
+          <group position={[0, 0.62, 0]}>
+            <mesh geometry={DROP} castShadow>
               <shaderMaterial
-                vertexShader={rimVertex}
-                fragmentShader={rimFragment}
-                uniforms={rim} ref={shareUniforms(rim)}
-                transparent
-                depthWrite={false}
-                blending={AdditiveBlending}
+                vertexShader={jellyVertex}
+                fragmentShader={jellyFragment}
+                uniforms={uniforms}
+                ref={shareUniforms(uniforms)}
+                defines={rich ? { RICH: 1 } : {}}
               />
             </mesh>
-            {/* Open at the bottom so ground contact never triggers the x-ray. */}
-            {xray && <mesh geometry={DROP_SHELL} scale={1.08} renderOrder={20} material={xrayMaterial} />}
-            <mesh position={[0, -0.32, -0.05]} scale={[0.36, 0.32, 0.34]}>
-              <sphereGeometry args={[1, 20, 14]} />
-              <meshStandardMaterial color="#c4f6ff" emissive="#5fe0ff" emissiveIntensity={1.6} roughness={0.3} />
-            </mesh>
-            <group ref={bubbles} position={[0, -0.84, 0]}>
-              {[0, 1, 2, 3].map((i) => (
-                <mesh key={i}>
-                  <sphereGeometry args={[0.055, 10, 8]} />
-                  <meshStandardMaterial color="#ffffff" emissive="#bff4ff" emissiveIntensity={0.6} roughness={0.1} />
-                </mesh>
-              ))}
-            </group>
-            <group ref={face}>
-              <group ref={eyes} position={[0, EYE_Y, EYE_Z]}>
-                {[-1, 1].map((side) => (
-                  <group key={side} position={[side * 0.27, 0, 0]} rotation={[0, side * 0.3, 0]}>
-                    <mesh scale={[0.115, 0.19, 0.07]}>
-                      <sphereGeometry args={[1, 18, 12]} />
-                      <meshBasicMaterial color="#0b1640" />
-                    </mesh>
-                    <mesh position={[-0.025, 0.065, 0.06]}>
-                      <sphereGeometry args={[0.04, 10, 8]} />
-                      <meshBasicMaterial color="white" />
-                    </mesh>
-                    <mesh position={[0.03, -0.07, 0.06]}>
-                      <sphereGeometry args={[0.018, 8, 6]} />
-                      <meshBasicMaterial color="white" />
-                    </mesh>
-                  </group>
-                ))}
-              </group>
-              {[-1, 1].map((side) => (
-                <mesh key={side} position={[side * 0.48, -0.24, 0.835]} rotation={[0, side * 0.55, 0]} scale={[0.13, 0.07, 0.04]}>
-                  <sphereGeometry args={[1, 14, 8]} />
-                  <meshBasicMaterial color="#ff8db2" transparent opacity={0.85} />
-                </mesh>
-              ))}
-              <mesh ref={mouth} position={[0, -0.2, 0.94]} scale={[1, 1, 1]}>
-                <sphereGeometry args={[0.07, 12, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
-                <meshBasicMaterial color="#0b1640" side={2} />
+            {xray && (
+              <mesh geometry={DROP_SHELL} scale={1.08} renderOrder={20}>
+                <shaderMaterial
+                  vertexShader={jellyVertex}
+                  fragmentShader={xrayFragment}
+                  uniforms={uniforms}
+                  ref={shareUniforms(uniforms)}
+                  transparent
+                  depthFunc={GreaterDepth}
+                  depthWrite={false}
+                />
               </mesh>
-              <mesh position={[-0.3, 0.34, 0.6]} rotation={[-0.5, -0.5, 0.75]} scale={[0.17, 0.07, 0.04]}>
-                <sphereGeometry args={[1, 14, 8]} />
-                <meshBasicMaterial color="#e8fdff" />
-              </mesh>
-              <mesh position={[-0.13, 0.55, 0.46]} scale={[0.045, 0.045, 0.03]}>
-                <sphereGeometry args={[1, 8, 6]} />
-                <meshBasicMaterial color="#e8fdff" />
-              </mesh>
-            </group>
+            )}
           </group>
         </group>
       </group>
