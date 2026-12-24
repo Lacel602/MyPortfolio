@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
-import { Vector3 } from "three";
-import { cases, projectYears, projects, type Entry } from "./content";
+import type { Vector3 } from "three";
+import { sound } from "./audio";
+import { projectYears, type Entry } from "./content";
 
 /*
  * What a room shows and what the visitor is looking at in it. The 3D room
@@ -12,6 +13,7 @@ export type Wall = {
   center: Vector3;
   /** Direction the display faces (toward the visitor). */
   normal: Vector3;
+  kind: "library" | "gallery";
   width: number;
   height: number;
 };
@@ -31,13 +33,26 @@ const subscribe = (fn: () => void) => {
 /** Camera state the room view eases toward (read every frame, not reactive). */
 export const gaze = { wall: null as Wall | null, last: null as Wall | null, k: 0 };
 
+let opening: number | undefined;
+
 export function lookAt(wall: Wall | null) {
-  if (wall) gaze.last = wall;
+  clearTimeout(opening);
+  if (wall && wall !== state.wall) {
+    sound.unlock();
+    sound.zoom();
+    gaze.last = wall;
+  }
   gaze.wall = wall;
   state.wall = wall;
   emit();
 }
+export function openAfterMotion(reading: Reading, delay: number) {
+  clearTimeout(opening);
+  opening = window.setTimeout(() => read(reading), delay);
+}
 export function read(reading: Reading | null) {
+  clearTimeout(opening);
+  if (!reading && state.reading?.kind === "project") sound.bookPlace();
   state.reading = reading;
   emit();
 }
@@ -49,6 +64,10 @@ export function stepBack() {
   return true;
 }
 export function resetExhibits() {
+  clearTimeout(opening);
+  document.documentElement.classList.remove("exhibit-hover");
+  gaze.last = null;
+  gaze.k = 0;
   gaze.wall = null;
   state.wall = null;
   state.reading = null;
@@ -57,27 +76,14 @@ export function resetExhibits() {
 export const useWall = () => useSyncExternalStore(subscribe, () => state.wall);
 export const useReading = () => useSyncExternalStore(subscribe, () => state.reading);
 
-/** Field of view while standing at a wall: wider, so the camera can come close. */
-export const WALL_FOV = 64;
-/**
- * Pose that fits a wall display in view at this aspect ratio. A display too
- * wide for a narrow screen is framed by its height and panned with `pan`
- * (-1 to 1) instead.
- */
-export function wallPose(wall: Wall, aspect: number, pan: number, pos: Vector3, target: Vector3) {
-  const tan = Math.tan((WALL_FOV / 2) * (Math.PI / 180));
-  const tall = wall.height / 2 / tan;
-  const wide = wall.width / 2 / (tan * aspect);
-  const distance = Math.max(tall, Math.min(wide, tall * 1.15)) * 1.06 + 0.15;
-  const overflow = Math.max(0, wall.width / 2 - distance * tan * aspect + 0.1);
-  // Sideways along the wall: the normal turned a quarter to the right.
-  const sx = -wall.normal.z,
-    sz = wall.normal.x;
-  target.copy(wall.center);
-  target.x += sx * pan * overflow;
-  target.z += sz * pan * overflow;
-  pos.copy(target).addScaledVector(wall.normal, distance);
-  pos.y += 0.1;
+// Keep the camera in front of the furnishings and fit the entire collection.
+// A portrait gallery wraps into two columns at this width.
+export const PORTRAIT_WIDTH = 3.5;
+export const WALL_DISTANCE = 2.8;
+export function wallFov(wall: Wall, aspect: number) {
+  const width = aspect < 1 && wall.kind === "gallery" ? PORTRAIT_WIDTH : wall.width;
+  const viewHeight = Math.max(wall.height * 1.16, (width + 0.25) / aspect);
+  return 2 * Math.atan(viewHeight / (2 * WALL_DISTANCE)) * 180 / Math.PI;
 }
 
 /* ------------------------------ Shelf data ------------------------------ */
@@ -85,13 +91,12 @@ export const SHELF_YEARS = ["2024", "2025", "2026"];
 /** A project sits on the shelf of the year it shipped (the last year of its period). */
 export const shelfYear = (project: Entry) => projectYears(project).at(-1) ?? "";
 const started = (project: Entry) => project.period?.[0] ?? project.year ?? "";
-export const shelves = SHELF_YEARS.map((year) => ({
+export const buildShelves = (projects: Entry[]) => SHELF_YEARS.map((year) => ({
   year,
   books: projects
     .filter((project) => shelfYear(project) === year)
     .sort((a, b) => started(a).localeCompare(started(b)) || (a.order ?? 99) - (b.order ?? 99)),
 }));
-export const studiesFor = (domain: string) => cases.filter((entry) => entry.domain === domain);
 
 const illustrations: Record<string, string> = {
   "kawaii-tower": "/home/kawaii-tower.webp",

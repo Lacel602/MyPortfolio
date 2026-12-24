@@ -1,0 +1,58 @@
+{
+  "profile": {
+    "location": "Hà Nội, Việt Nam",
+    "headline": "Lập trình viên game Unity",
+    "summary": "Tôi xây dựng hệ thống gameplay và tối ưu game di động, tập trung vào hiệu năng, rendering và độ ổn định khi vận hành.",
+    "about": "Tôi phát triển game giải đố và game casual cho Android và iOS. Tôi thích chăm chút những chi tiết người chơi có thể cảm nhận ngay, từ cách một khối trượt vào đúng ô đến phản ứng của nhân vật khi trúng đòn. Ngoài ra, tôi thích chơi game co-op và thử nghiệm với shader.",
+    "education": "Tôi tốt nghiệp ngành Kỹ thuật phần mềm, chuyên ngành .NET tại Đại học FPT năm 2024.",
+    "english": "Tôi có thể giao tiếp bằng tiếng Anh và đọc tài liệu kỹ thuật. Tôi tự đánh giá trình độ của mình tương đương IELTS 6.5."
+  },
+  "award": "Giải Nhì · Game Jam VN 2024",
+  "experience": {
+    "SevenMobi": {
+      "role": "Lập trình viên Unity",
+      "dates": "04/2026 – 12/2026"
+    },
+    "Sonat Game Studio": {
+      "role": "Lập trình viên Unity",
+      "dates": "02/2025 – 04/2026",
+      "detail": "Tôi phụ trách nhóm phát triển Slide Jam và là lập trình viên chính của Wool Sorting và Flow Out. Tôi cũng xây dựng các sự kiện và chướng ngại vật cho màn chơi trong Grill Cooking."
+    },
+    "KIS Vietnam Creative": {
+      "role": "Lập trình viên Unity",
+      "dates": "02/2024 – 12/2024",
+      "detail": "Tôi xây dựng cơ chế giải đố và tương tác vật lý cho game di động, đồng thời bảo trì các game đã phát hành."
+    },
+    "FSOFT · FHN.FLT": {
+      "role": "Thực tập sinh lập trình C#",
+      "dates": "12/2022 – 06/2023",
+      "detail": "Tôi hỗ trợ chuyển mã nguồn và dữ liệu từ IBM RPG sang C#, đồng thời tham gia phát triển API cho backend."
+    }
+  },
+  "skills": {
+    "gameplay": {
+      "title": "Gameplay và kiến trúc",
+      "detail": "Tôi xây dựng luật chơi và chướng ngại vật trong Slide Jam, đồng thời thiết kế hệ thống di chuyển để xe đạp và giày trượt dùng chung mã xử lý input."
+    },
+    "optimization": {
+      "title": "Tối ưu và profiling",
+      "detail": "Tôi dùng Profiler để theo dõi CPU và bộ nhớ trên thiết bị di động. Trong Outfit Tower, tôi dùng GPU instancing để vẽ hàng nghìn phím và lưới không gian để tìm các phím dưới chân nhân vật."
+    },
+    "rendering": {
+      "title": "Rendering và VFX",
+      "detail": "Tôi xây dựng hệ thống tô màu bằng GPU cho nhân vật có animation. Tôi dùng Photoshop để tạo texture cho VFX và trau chuốt UI, cùng Spine và DOTween để tạo chuyển động cho nhân vật và giao diện."
+    },
+    "physics": {
+      "title": "Vật lý và AI",
+      "detail": "Tôi lập trình phản ứng của nhân vật khi trúng đòn và xây dựng bot biết tính toán bước nhảy, tránh bẫy và đánh giá khả năng ngụy trang của người chơi."
+    },
+    "liveops": {
+      "title": "Phát hành và LiveOps",
+      "detail": "Tôi phụ trách build game di động, phân tích dữ liệu, tích hợp ad mediation và mua hàng trong ứng dụng. Tôi dùng Remote Config để điều chỉnh sự kiện và Crashlytics để tìm nguyên nhân crash và ANR."
+    },
+    "tools": {
+      "title": "Công cụ và tự động hóa",
+      "detail": "Tôi viết công cụ cho Unity Editor để căn chỉnh cổng và tạo gói âm thanh từ thư mục. Tôi cũng xây dựng công cụ dịch thuật bằng Gemini API."
+    }
+  }
+}

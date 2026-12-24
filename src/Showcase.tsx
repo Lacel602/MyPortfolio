@@ -1,11 +1,10 @@
+import { useLocale } from "./locale";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   asset,
-  cases,
   copy,
   mediaFolder,
-  projects,
   studyProjects,
   type Entry,
   type Medium,
@@ -21,11 +20,14 @@ const sections = [
   ["outcomes", "Outcomes"],
 ] as const;
 const dev = import.meta.env.DEV;
-const month = new Intl.DateTimeFormat("en", {
+const formatMonth = (locale: string) => new Intl.DateTimeFormat(locale, {
   month: "short",
   year: "numeric",
   timeZone: "UTC",
 });
+
+const monthEn = formatMonth("en");
+const monthVi = formatMonth("vi-VN");
 
 function Slot({ label, file, video }: { label: string; file: string; video?: boolean }) {
   if (!dev) return null;
@@ -41,12 +43,13 @@ function Slot({ label, file, video }: { label: string; file: string; video?: boo
 }
 
 function Shot({ item, index }: { item: Medium; index: number }) {
+  const { t } = useLocale();
   const [failed, setFailed] = useState(false);
   const url = asset(item.path);
   if (!url || failed) return null;
   return (
     <figure className="shot">
-      <a href={url} target="_blank" rel="noreferrer" aria-label={"Open " + item.alt}>
+      <a href={url} target="_blank" rel="noreferrer" aria-label={t("Open ") + item.alt}>
         <img
           src={url}
           alt={item.alt}
@@ -59,6 +62,7 @@ function Shot({ item, index }: { item: Medium; index: number }) {
 }
 
 export function Screenshots({ entry, study = false }: { entry: Entry; study?: boolean }) {
+  const { t } = useLocale();
   const folder = mediaFolder(entry.slug, study ? "case-studies" : "projects");
   const shots = (entry.media ?? []).filter((item) => item.kind !== "video" && asset(item.path));
   if (study && entry.cover && asset(entry.cover.path)) shots.unshift(entry.cover);
@@ -73,7 +77,7 @@ export function Screenshots({ entry, study = false }: { entry: Entry; study?: bo
         return (
           <Slot
             key={i}
-            label={"Screenshot " + number}
+            label={t("Screenshot ") + number}
             file={folder + "screenshot-" + number + ".webp"}
           />
         );
@@ -83,15 +87,17 @@ export function Screenshots({ entry, study = false }: { entry: Entry; study?: bo
 }
 
 export default function Showcase({ entry }: { entry: Entry }) {
+  const { t, vi, cases, projects } = useLocale();
   const location = useLocation();
   const room = location.state?.room;
-  const related = cases.filter((record) => studyProjects(record).includes(entry));
+  const related = cases.filter((record) => studyProjects(record).some(p => p.slug === entry.slug));
   const folder = mediaFolder(entry.slug);
   const media = (entry.media ?? []).filter((item) => asset(item.path));
   const videos = media.filter((item) => item.kind === "video");
   const index = projects.findIndex((record) => record.slug === entry.slug);
   const previous = projects[(index - 1 + projects.length) % projects.length];
   const next = projects[(index + 1) % projects.length];
+  const month = vi ? monthVi : monthEn;
   const facts = [
     ["Studio", entry.studio],
     ["Role", entry.role],
@@ -124,11 +130,11 @@ export default function Showcase({ entry }: { entry: Entry }) {
           pathname: "/projects", search: location.state?.projects
         }}
       >
-        {room ? "← Back to village" : "← All projects"}
+        {room ? t("← Back to village") : t("← All projects")}
       </Link>
 
       {projects.length > 1 && (
-        <nav className="project-tabs" aria-label="Projects" ref={tabs}>
+        <nav className="project-tabs" aria-label={t("Projects")} ref={tabs}>
           {projects.map((record) => (
             <Link
               key={record.slug}
@@ -146,7 +152,7 @@ export default function Showcase({ entry }: { entry: Entry }) {
       <section className="project-hero">
         <div>
           <p className="eyebrow">
-            {entry.status === "draft" ? "DRAFT PREVIEW" : "PROJECT"}
+            {entry.status === "draft" ? t("DRAFT PREVIEW") : t("PROJECT")}
             {copy(entry.genre) && <span className="genre">{entry.genre}</span>}
           </p>
           <div className="title-row">
@@ -158,7 +164,7 @@ export default function Showcase({ entry }: { entry: Entry }) {
             <dl className="facts">
               {facts.map(([label, value]) => (
                 <div key={label}>
-                  <dt>{label}</dt>
+                  <dt>{t(label!)}</dt>
                   <dd>{value}</dd>
                 </div>
               ))}
@@ -173,7 +179,7 @@ export default function Showcase({ entry }: { entry: Entry }) {
           {hasCover ? (
             <Media key={entry.slug} item={entry.cover} eager />
           ) : dev ? (
-            <Slot label="Cover image" file={folder + "cover.webp"} />
+            <Slot label={t("Cover image")} file={folder + "cover.webp"} />
           ) : (
             <Media item={undefined} fallback />
           )}
@@ -182,7 +188,7 @@ export default function Showcase({ entry }: { entry: Entry }) {
 
       {!!entry.tech?.length && (
         <section className="project-block">
-          <p className="eyebrow">TECH STACK</p>
+          <p className="eyebrow">{t("TECH STACK")}</p>
           <ul className="chips">
             {entry.tech.map((item) => (
               <li key={item}>{item}</li>
@@ -193,8 +199,8 @@ export default function Showcase({ entry }: { entry: Entry }) {
 
       {!!entry.skills?.length && (
         <section className="project-block">
-          <p className="eyebrow">SKILLS SHOWCASED</p>
-          <h2>What this project demonstrates</h2>
+          <p className="eyebrow">{t("SKILLS SHOWCASED")}</p>
+          <h2>{t("What this project demonstrates")}</h2>
           <div className="skill-grid">
             {entry.skills.map((skill, i) => (
               <article key={skill.title}>
@@ -210,11 +216,11 @@ export default function Showcase({ entry }: { entry: Entry }) {
       {(media.length > 0 || dev) && (
         <section className="project-block" aria-labelledby="gallery-title">
           <p className="eyebrow">GAMEPLAY</p>
-          <h2 id="gallery-title">Video and screenshots</h2>
+          <h2 id="gallery-title">{t("Video and screenshots")}</h2>
           <div className="reel">
             {videos.length
               ? videos.map((item) => <Media item={item} key={item.path} />)
-              : <Slot label="Gameplay video" file={folder + "gameplay.mp4"} video />}
+              : <Slot label={t("Gameplay video")} file={folder + "gameplay.mp4"} video />}
           </div>
           <Screenshots entry={entry} />
         </section>
@@ -224,7 +230,7 @@ export default function Showcase({ entry }: { entry: Entry }) {
         {sections.map(([key, label]) =>
           copy(entry[key]) ? (
             <section key={key}>
-              <h2>{label}</h2>
+              <h2>{t(label)}</h2>
               <p>{entry[key]}</p>
             </section>
           ) : null,
@@ -233,18 +239,18 @@ export default function Showcase({ entry }: { entry: Entry }) {
 
       {related.length > 0 && (
         <section className="home-section">
-          <h2>Related case studies</h2>
+          <h2>{t("Related case studies")}</h2>
           <Cards records={related} kind="case-studies" room={room} />
         </section>
       )}
 
       {projects.length > 1 && (
-        <nav className="project-pager" aria-label="More projects">
+        <nav className="project-pager" aria-label={t("More projects")}>
           <Link to={routeFor("projects", previous.slug)} state={location.state}>
-            <small>Previous</small>← {previous.title}
+            <small>{t("Previous")}</small>← {previous.title}
           </Link>
           <Link to={routeFor("projects", next.slug)} state={location.state}>
-            <small>Next</small>
+            <small>{t("Next")}</small>
             {next.title} →
           </Link>
         </nav>

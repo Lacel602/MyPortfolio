@@ -1,8 +1,10 @@
+import { useLocale, type Translate } from "./locale";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { copy, domains, projectYears, studyProjects, type Entry } from "./content";
+import { copy, projectYears, studyProjects, type Entry } from "./content";
 import { About, Contact, Icon, StoreLink, routeFor } from "./shared";
 import { travel } from "./Stage";
+import { sound } from "./audio";
 import { artFor, read, useReading } from "./roomView";
 
 /*
@@ -53,6 +55,7 @@ const paragraphs = (text?: string) =>
     : null;
 
 function useWriteup(kind: string, slug: string) {
+  const { t } = useLocale();
   const navigate = useNavigate();
   return (
     <a
@@ -68,12 +71,12 @@ function useWriteup(kind: string, slug: string) {
         });
       }}
     >
-      Read the full write-up ↗
+      {t("Read the full write-up ↗")}
     </a>
   );
 }
 
-function projectPages(entry: Entry, writeup: ReactNode): Page[] {
+function projectPages(entry: Entry, writeup: ReactNode, t: Translate): Page[] {
   const genre = entry.gameGenre ?? "gameplay";
   const years = projectYears(entry).join("–");
   const pages: Page[] = [
@@ -90,7 +93,7 @@ function projectPages(entry: Entry, writeup: ReactNode): Page[] {
     },
     {
       key: "summary",
-      figure: <Figure entry={entry} iconName={entry.platform ?? "platform"} label="At a glance" crop="20% 30%" />,
+      figure: <Figure entry={entry} iconName={entry.platform ?? "platform"} label={t("At a glance")} crop="20% 30%" />,
       body: (
         <>
           <dl className="book-facts">
@@ -105,7 +108,7 @@ function projectPages(entry: Entry, writeup: ReactNode): Page[] {
               .filter(([, v]) => copy(v))
               .map(([k, v]) => (
                 <div key={k}>
-                  <dt>{k}</dt>
+                  <dt>{t(k)}</dt>
                   <dd>{v}</dd>
                 </div>
               ))}
@@ -126,20 +129,20 @@ function projectPages(entry: Entry, writeup: ReactNode): Page[] {
     if (copy(text))
       pages.push({
         key: title,
-        figure: <Figure entry={entry} iconName={iconName} label={title} crop={crop} />,
+        figure: <Figure entry={entry} iconName={iconName} label={t(title)} crop={crop} />,
         body: (
           <>
-            <h3>{title}</h3>
+            <h3>{t(title)}</h3>
             {paragraphs(text)}
           </>
         ),
       });
   pages.push({
     key: "end",
-    figure: <Figure entry={entry} iconName="rendering" label="Tech" crop="70% 70%" />,
+    figure: <Figure entry={entry} iconName="rendering" label={t("Tech")} crop="70% 70%" />,
     body: (
       <>
-        <h3>Tools on the bench</h3>
+        <h3>{t("Tools on the bench")}</h3>
         {!!(entry.tech ?? entry.tags)?.length && (
           <ul className="chips small">
             {(entry.tech ?? entry.tags)!.map((item) => (
@@ -155,17 +158,16 @@ function projectPages(entry: Entry, writeup: ReactNode): Page[] {
   return pages;
 }
 
-function studyPages(entry: Entry, writeup: ReactNode): Page[] {
-  const domain = domains.find((item) => item.id === entry.domain);
+function studyPages(entry: Entry, writeup: ReactNode, t: Translate, domain?: string): Page[] {
   const icon = entry.domain ?? "gameplay";
   const pages: Page[] = [
     {
       key: "cover",
-      figure: <Plate entry={entry} iconName={icon} label={domain?.title} />,
+      figure: <Plate entry={entry} iconName={icon} label={domain} />,
       body: (
         <>
           <p className="eyebrow">
-            No. {String(entry.order ?? 0).padStart(2, "0")} · {studyProjects(entry).map((p) => p.title).join(" · ")}
+            {t("No. ")}{String(entry.order ?? 0).padStart(2, "0")} · {studyProjects(entry).map((p) => p.title).join(" · ")}
           </p>
           <h2>{entry.title}</h2>
           <p>{entry.summary}</p>
@@ -185,12 +187,12 @@ function studyPages(entry: Entry, writeup: ReactNode): Page[] {
     if (!filled.length && !last) return;
     pages.push({
       key: label,
-      figure: <Plate entry={{ ...entry, slug: entry.slug + i }} iconName={iconName} label={label} />,
+      figure: <Plate entry={{ ...entry, slug: entry.slug + i }} iconName={iconName} label={t(label)} />,
       body: (
         <>
           {filled.map(([title, text]) => (
             <section key={title}>
-              <h3>{title}</h3>
+              <h3>{t(title)}</h3>
               {paragraphs(text)}
             </section>
           ))}
@@ -234,6 +236,7 @@ export default function Reader() {
 }
 
 function Shell({ className, label, children }: { className: string; label: string; children: ReactNode }) {
+  const { t } = useLocale();
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -244,7 +247,7 @@ function Shell({ className, label, children }: { className: string; label: strin
     <div className={"reader " + className} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={dialog}>
       <div className="reader-scrim" onClick={() => read(null)} />
       {children}
-      <button className="reader-close" aria-label="Close" onClick={() => read(null)}>
+      <button className="reader-close" aria-label={t("Close")} onClick={() => read(null)}>
         ✕
       </button>
     </div>
@@ -252,8 +255,9 @@ function Shell({ className, label, children }: { className: string; label: strin
 }
 
 function Opened({ entry, kind, look }: { entry: Entry; kind: "project" | "study"; look: "book" | "frame" | "screen" }) {
+  const { t, domains } = useLocale();
   const writeup = useWriteup(kind === "project" ? "projects" : "case-studies", entry.slug);
-  const pages = useMemo(() => (kind === "project" ? projectPages(entry, writeup) : studyPages(entry, writeup)), [entry, kind, writeup]);
+  const pages = useMemo(() => (kind === "project" ? projectPages(entry, writeup, t) : studyPages(entry, writeup, t, domains.find(d => d.id === entry.domain)?.title)), [entry, kind, writeup, t, domains]);
   const narrow = useNarrow();
   const book = look === "book" && !narrow;
   const per = book ? 2 : 1;
@@ -263,6 +267,7 @@ function Opened({ entry, kind, look }: { entry: Entry; kind: "project" | "study"
   const go = (dir: 1 | -1) => {
     const to = at + dir;
     if (turn || to < 0 || to >= count) return;
+    sound.pageChange();
     if (!book) return setAt(to);
     setTurn({ dir, to });
   };
@@ -330,13 +335,13 @@ function Opened({ entry, kind, look }: { entry: Entry; kind: "project" | "study"
         {look === "screen" && <div className="scanlines" aria-hidden="true" />}
       </div>
       <nav className="reader-nav">
-        <button onClick={() => go(-1)} disabled={at === 0 || !!turn} aria-label="Previous page">
+        <button onClick={() => go(-1)} disabled={at === 0 || !!turn} aria-label={t("Previous page")}>
           ←
         </button>
         <span>
           {at + 1} / {count}
         </span>
-        <button onClick={() => go(1)} disabled={at === count - 1 || !!turn} aria-label="Next page">
+        <button onClick={() => go(1)} disabled={at === count - 1 || !!turn} aria-label={t("Next page")}>
           →
         </button>
       </nav>
@@ -345,11 +350,12 @@ function Opened({ entry, kind, look }: { entry: Entry; kind: "project" | "study"
 }
 
 function Letter() {
+  const { t } = useLocale();
   return (
-    <Shell className="look-letter" label="About Lacel">
+    <Shell className="look-letter" label={t("About Lacel")}>
       <div className="parchment">
         <About />
-        <h3>Send word</h3>
+        <h3>{t("Send word")}</h3>
         <Contact />
       </div>
     </Shell>

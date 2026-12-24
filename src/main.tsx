@@ -1,3 +1,4 @@
+import { LocaleProvider, useLocale } from "./locale";
 import { useEffect, useState, type MouseEvent } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -12,15 +13,10 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import {
-  cases,
   asset,
   copy,
-  domains,
-  profile,
-  projects,
   projectYears,
   showDrafts,
-  skills,
   type Entry,
 } from "./content";
 import {
@@ -48,6 +44,7 @@ const sections = [
 ];
 
 function Header() {
+  const { t, cases } = useLocale();
   const location = useLocation();
   const navigate = useNavigate();
   const [menu, setMenu] = useState(false);
@@ -95,11 +92,11 @@ function Header() {
           aria-controls="main-nav"
           onClick={() => setMenu(!menu)}
         >
-          {menu ? "Close" : "Menu"}
+          {menu ? t("Close") : t("Menu")}
         </button>
         <nav
           id="main-nav"
-          aria-label="Main navigation"
+          aria-label={t("Main navigation")}
           className={menu ? "open" : ""}
         >
           {sections.map(([id, label]) => (
@@ -114,7 +111,7 @@ function Header() {
               aria-current={current === id ? "location" : undefined}
               onClick={() => setMenu(false)}
             >
-              {label}
+              {t(label)}
             </Link>
           ))}
         </nav>
@@ -143,7 +140,7 @@ function Header() {
           }}
         >
           <span aria-hidden="true">{world ? "←" : "◈"}</span>{" "}
-          {world ? "Engineering Lab" : "Explore World"}
+          {world ? t("Engineering Lab") : t("Explore World")}
         </NavLink>
       </div>
     </header>
@@ -151,12 +148,13 @@ function Header() {
 }
 
 function StudyIndex() {
+  const { t, domains, cases } = useLocale();
   const [params] = useSearchParams();
   const filters = [
-    { id: "all", title: "All", records: cases },
+    { id: "all", title: t("All"), records: cases },
     {
       id: "featured",
-      title: "Featured",
+      title: t("Featured"),
       records: cases.filter((study) => study.featured),
     },
     ...domains.map(({ id, title }) => ({
@@ -167,12 +165,12 @@ function StudyIndex() {
   ].filter((filter) => filter.records.length);
   const current =
     filters.find((filter) => filter.id === params.get("topic")) ?? filters[0];
-  if (!current) return <p className="empty">{emptyCases}</p>;
+  if (!current) return <p className="empty">{t(emptyCases)}</p>;
   return (
     <>
       <nav
         className="project-tabs study-filters"
-        aria-label="Case study filters"
+        aria-label={t("Case study filters")}
       >
         {filters.map((filter) => (
           <Link
@@ -190,12 +188,12 @@ function StudyIndex() {
   );
 }
 
-function valuesFor(key: "platform" | "gameGenre") {
+function valuesFor(projects: Entry[], key: "platform" | "gameGenre") {
   return [
     ...new Set(projects.map((project) => project[key]).filter(copy)),
   ].sort();
 }
-const projectFilters = [
+const filtersFor = (projects: Entry[]) => [
   {
     key: "year",
     label: "Year",
@@ -205,13 +203,13 @@ const projectFilters = [
   {
     key: "platform",
     label: "Platform",
-    options: valuesFor("platform"),
+    options: valuesFor(projects, "platform"),
     icon: "platform",
   },
   {
     key: "gameGenre",
     label: "Genre",
-    options: valuesFor("gameGenre"),
+    options: valuesFor(projects, "gameGenre"),
     icon: "gameplay",
   },
 ] as const;
@@ -226,7 +224,9 @@ function FilterLabel({ icon, title }: { icon: string; title: string }) {
 }
 
 function ProjectIndex() {
+  const { t, vi, projects } = useLocale();
   const [params, setParams] = useSearchParams();
+  const projectFilters = filtersFor(projects);
   const oldest = params.get("sort") === "oldest";
   const records = projects
     .filter((project) =>
@@ -250,19 +250,19 @@ function ProjectIndex() {
     else next.delete(key);
     setParams(next);
   }
-  if (!projects.length) return <p className="empty">{emptyProjects}</p>;
+  if (!projects.length) return <p className="empty">{t(emptyProjects)}</p>;
   return (
     <>
       <div
         className="project-filters"
         role="group"
-        aria-label="Project filters"
+        aria-label={t("Project filters")}
       >
         {projectFilters.map(({ key, label, options, icon }) => (
           <label key={key}>
             <FilterLabel
               icon={key === "year" ? icon : params.get(key) || icon}
-              title={label}
+              title={t(label)}
             />
             <select
               value={params.get(key) ?? ""}
@@ -270,7 +270,7 @@ function ProjectIndex() {
             >
               <option value="">
                 <Icon name="all" />
-                All {label.toLowerCase()}s
+                {vi ? "Tất cả" : "All " + label.toLowerCase() + "s"}
               </option>
               {options.map((value) => (
                 <option key={value} value={value}>
@@ -282,29 +282,29 @@ function ProjectIndex() {
           </label>
         ))}
         <label>
-          <FilterLabel icon={oldest ? "oldest" : "newest"} title="Sort by" />
+          <FilterLabel icon={oldest ? "oldest" : "newest"} title={t("Sort by")} />
           <select
             value={oldest ? "oldest" : ""}
             onChange={(e) => update("sort", e.target.value)}
           >
             <option value="">
               <Icon name="newest" />
-              Newest first
+              {t("Newest first")}
             </option>
             <option value="oldest">
               <Icon name="oldest" />
-              Oldest first
+              {t("Oldest first")}
             </option>
           </select>
         </label>
       </div>
       <div className="results-row">
         <p className="muted" role="status">
-          {records.length} {records.length === 1 ? "project" : "projects"}
+          {records.length} {vi ? "dự án" : records.length === 1 ? "project" : "projects"}
         </p>
         {params.size > 0 && (
           <button className="text-link" onClick={() => setParams({})}>
-            Reset filters
+            {t("Reset filters")}
           </button>
         )}
       </div>
@@ -312,7 +312,7 @@ function ProjectIndex() {
         <Cards records={records} kind="projects" />
       ) : (
         <p className="empty">
-          No projects match these filters. Try a different combination.
+          {t("No projects match these filters. Try a different combination.")}
         </p>
       )}
     </>
@@ -320,17 +320,18 @@ function ProjectIndex() {
 }
 
 function Collection({ kind }: { kind: "projects" | "case-studies" }) {
-  const title = kind === "projects" ? "All projects" : "All case studies";
+  const { t } = useLocale();
+  const title = kind === "projects" ? t("All projects") : t("All case studies");
   useEffect(() => {
     document.title = title + " — Lacel";
     return () => {
-      document.title = "Lacel — Game Engineering Lab";
+      document.title = t("Lacel — Game Engineering Lab");
     };
   }, [title]);
   return (
     <main id="main" className="shell detail collection">
       <Link className="text-link" to={"/#" + kind}>
-        ← Back to home
+        {t("← Back to home")}
       </Link>
       <h1>{title}</h1>
       {kind === "projects" ? <ProjectIndex /> : <StudyIndex />}
@@ -344,6 +345,7 @@ function featured(entries: Entry[]) {
 }
 
 function Profile() {
+  const { t, vi, profile, toggle } = useLocale();
   const cv = asset(profile.cv);
   const slot = useStageSlot("hero");
   const navigate = useNavigate();
@@ -363,9 +365,15 @@ function Profile() {
         state={{ from: "/" }}
         onClick={explore}
       >
-        <Icon name="gameplay" size={24} /> Explore World
+        <Icon name="gameplay" size={24} /> {t("Explore World")}
         <span>3D</span>
       </Link>
+      <button className="language-toggle" type="button" onClick={toggle} lang={vi ? "en" : "vi"}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+          <circle cx="12" cy="12" r="10" /><ellipse cx="12" cy="12" rx="4.5" ry="10" /><path d="M2 12h20" />
+        </svg>
+        {vi ? "English" : "Tiếng Việt"}
+      </button>
       <img className="avatar" src="/home/slime.webp" alt="" />
       <div className="identity">
         <h1>{profile.fullName}</h1>
@@ -375,11 +383,11 @@ function Profile() {
       </div>
       <div className="profile-actions">
         <Link className="button primary" to="/#contact">
-          <Icon name="mail" /> Contact
+          <Icon name="mail" /> {t("Contact")}
         </Link>
         {cv && (
           <a className="button secondary" href={cv} download>
-            <Icon name="download" /> Download CV
+            <Icon name="download" /> {t("Download CV")}
           </a>
         )}
       </div>
@@ -394,6 +402,7 @@ const homeTabs = [
   ["about", "About"],
 ];
 function HomeNav() {
+  const { t } = useLocale();
   const [active, setActive] = useState("projects");
   useEffect(() => {
     const targets = homeTabs.map(([id]) => document.getElementById(id)!);
@@ -414,14 +423,14 @@ function HomeNav() {
     return () => window.removeEventListener("scroll", update);
   }, []);
   return (
-    <nav className="profile-nav project-tabs" aria-label="Main navigation">
+    <nav className="profile-nav project-tabs" aria-label={t("Main navigation")}>
       {homeTabs.map(([id, label]) => (
         <Link
           key={id}
           to={"/#" + id}
           aria-current={active === id ? "location" : undefined}
         >
-          {label}
+          {t(label)}
         </Link>
       ))}
     </nav>
@@ -435,20 +444,21 @@ const illustrations: Record<string, string> = {
 };
 
 function Highlights({ kind }: { kind: "projects" | "case-studies" }) {
+  const { t, vi, projects, cases } = useLocale();
   const study = kind === "case-studies";
   const entries = study ? cases : projects;
   return (
     <section className="home-section" id={kind}>
       <div className="section-title">
-        <h2>{study ? "Case studies" : "Featured projects"}</h2>
+        <h2>{study ? t("Case studies") : t("Featured projects")}</h2>
         {!!entries.length && (
           <Link className="text-link" to={"/" + kind}>
-            All {entries.length} {study ? "studies" : "projects"} ↗
+            {vi ? `Xem cả ${entries.length} ${study ? "bài" : "dự án"}` : `All ${entries.length} ${study ? "studies" : "projects"}`} ↗
           </Link>
         )}
       </div>
       {!entries.length && (
-        <p className="empty">{study ? emptyCases : emptyProjects}</p>
+        <p className="empty">{t(study ? emptyCases : emptyProjects)}</p>
       )}
       <div className={study ? "study-list" : "featured-grid"}>
         {featured(entries).map((entry) => (
@@ -466,7 +476,7 @@ function Highlights({ kind }: { kind: "projects" | "case-studies" }) {
             ) : illustrations[entry.slug] ? (
               <img
                 src={illustrations[entry.slug]}
-                alt={entry.title + " concept art"}
+                alt={vi ? "Minh họa " + entry.title : entry.title + " concept art"}
               />
             ) : (
               <div className="placeholder">
@@ -474,7 +484,7 @@ function Highlights({ kind }: { kind: "projects" | "case-studies" }) {
               </div>
             )}
             <h3>
-              {entry.status === "draft" && "Draft · "}
+              {entry.status === "draft" && t("Draft · ")}
               {entry.title}
             </h3>
             {study ? (
@@ -494,7 +504,9 @@ function Highlights({ kind }: { kind: "projects" | "case-studies" }) {
 }
 
 function Home() {
+  const { t, skills, cases } = useLocale();
   const [params] = useSearchParams();
+  useEffect(() => { document.title = t("Lacel — Game Engineering Lab"); }, [t]);
   const legacyTopic = params.get("studies");
   if (legacyTopic)
     return (
@@ -514,12 +526,12 @@ function Home() {
       <Highlights kind="projects" />
       <Highlights kind="case-studies" />
       <section className="home-section experience" id="experience">
-        <h2>Work experience</h2>
+        <h2>{t("Work experience")}</h2>
         <Experience />
       </section>
       <section className="home-section" id="skills">
-        <p className="eyebrow">DISCIPLINES</p>
-        <h2>Engineering skills</h2>
+        <p className="eyebrow">{t("DISCIPLINES")}</p>
+        <h2>{t("Engineering skills")}</h2>
         <div className="skills">
           {skills.map((skill) => (
             <article key={skill.id}>
@@ -533,9 +545,9 @@ function Home() {
                 <Link
                   className="text-link"
                   to={"/case-studies/" + skill.study}
-                  aria-label={"Read case study on " + skill.title}
+                  aria-label={t("Read case study on ") + skill.title}
                 >
-                  Read case study →
+                  {t("Read case study →")}
                 </Link>
               )}
             </article>
@@ -543,15 +555,15 @@ function Home() {
         </div>
       </section>
       <section className="home-section" id="about">
-        <p className="eyebrow">PROFILE</p>
-        <h2>About me</h2>
+        <p className="eyebrow">{t("PROFILE")}</p>
+        <h2>{t("About me")}</h2>
         <div className="about-grid">
           <Bio />
         </div>
       </section>
       <section className="home-section" id="contact">
-        <p className="eyebrow">CONTACT</p>
-        <h2>Get in touch</h2>
+        <p className="eyebrow">{t("CONTACT")}</p>
+        <h2>{t("Get in touch")}</h2>
         <Contact />
       </section>
     </main>
@@ -559,6 +571,7 @@ function Home() {
 }
 
 function App() {
+  const { t } = useLocale();
   const { pathname, hash, key } = useLocation();
   // A second click on the same tab should still return to its section.
   const anchorKey = hash && key;
@@ -578,11 +591,11 @@ function App() {
   return (
     <>
       <a className="skip" href="#main">
-        Skip to content
+        {t("Skip to content")}
       </a>
       {pathname !== "/" && pathname !== "/world" && <Header />}
       <Stage />
-      {showDrafts && <div className="draft">Local draft preview</div>}
+      {showDrafts && <div className="draft">{t("Local draft preview")}</div>}
       <Routes>
         <Route index element={<Home />} />
         <Route path="/projects" element={<Collection kind="projects" />} />
@@ -603,9 +616,9 @@ function App() {
           <Link className="wordmark" to="/">
             <span className="mark">L</span> LACEL
           </Link>
-          <span>GAME ENGINEERING LAB</span>
+          <span>{t("GAME ENGINEERING LAB")}</span>
           <Link className="text-link" to="/#contact">
-            Contact ↗
+            {t("Contact")} ↗
           </Link>
         </div>
       </footer>
@@ -614,7 +627,9 @@ function App() {
 }
 
 createRoot(document.getElementById("root")!).render(
-  <BrowserRouter>
-    <App />
-  </BrowserRouter>,
+  <LocaleProvider>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </LocaleProvider>,
 );

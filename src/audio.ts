@@ -1,5 +1,13 @@
-// Procedural sound for the village: everything is synthesized with Web Audio,
-// so there are no audio files to load. Nothing plays until a user gesture.
+// Decoded effects and continuous ambience share one mute control.
+// Lazy data URLs keep the samples out of the initial bundle and avoid
+// browser download handlers intercepting individual MP3 requests.
+const sampleUrls = import.meta.glob<string>("../assets/sfx/*.mp3", { query: "?inline", import: "default" });
+const clips = [
+  "SlimeMove2", "WalkInBush", "WalkInBush2", "ShipBell",
+  "WoodDoorOpen", "MagicOpenDoor", "UIClick",
+  "SoftWoosh", "BookHover", "BookPlace", "PageChange",
+] as const;
+type Clip = typeof clips[number];
 type Bed = { gain: GainNode };
 const KEY = "slime-village-muted";
 
@@ -11,9 +19,11 @@ class VillageAudio {
   private ocean?: Bed;
   private fall?: Bed;
   private room?: Bed;
-  private crackle = 0;
+  private samples = new Map<Clip, Promise<AudioBuffer | null>>();
+  private secondBush = false;
+  private nextRustle = 0;
+  private nextBookHover = 0;
   private birds = 0;
-  private interior = 0;
   private outside = 0;
   muted = (() => {
     try {
@@ -42,6 +52,7 @@ class VillageAudio {
         return last * 3.5;
       });
       this.buildBeds();
+      for (const clip of clips) this.load(clip);
     }
     if (this.ctx.state === "suspended") void this.ctx.resume();
   }
@@ -60,6 +71,38 @@ class VillageAudio {
     if (!this.ctx) return;
     if (paused && this.ctx.state === "running") void this.ctx.suspend();
     if (!paused && this.ctx.state === "suspended") void this.ctx.resume();
+  }
+
+  private load(clip: Clip) {
+    const cached = this.samples.get(clip);
+    if (cached) return cached;
+    const ctx = this.ctx!;
+    const sample = sampleUrls["../assets/sfx/" + clip + ".mp3"]()
+      .then((url) => fetch(url))
+      .then((response) => response.arrayBuffer())
+      .then((bytes) => ctx.decodeAudioData(bytes))
+      .catch((error) => {
+        this.samples.delete(clip);
+        console.warn("Could not load sound", clip, error);
+        return null;
+      });
+    this.samples.set(clip, sample);
+    return sample;
+  }
+
+  private play(clip: Clip, volume: number, offset = 0, rate = 1) {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    const requested = performance.now();
+    void this.load(clip).then((buffer) => {
+      if (!buffer || this.muted || document.hidden || performance.now() - requested > 500) return;
+      const src = this.source(buffer, false);
+      const gain = ctx.createGain();
+      gain.gain.value = volume;
+      src.playbackRate.value = rate;
+      src.connect(gain).connect(this.master);
+      src.start(0, offset);
+    });
   }
 
   private buffer(seconds: number, sample: () => number) {
@@ -120,15 +163,10 @@ class VillageAudio {
     s2.connect(this.filter("bandpass", 1100, 0.45)).connect(this.filter("lowpass", 3400)).connect(fallGain);
     s2.start(0, 0.7);
     this.fall = { gain: fallGain };
-    // Interior: warm fire rumble and a soft, slightly eerie drone.
+    // Soft indoor drone.
     const roomGain = ctx.createGain();
     roomGain.gain.value = 0;
     roomGain.connect(this.master);
-    const s3 = this.source(this.brown);
-    const rumble = ctx.createGain();
-    rumble.gain.value = 0.35;
-    s3.connect(this.filter("lowpass", 240)).connect(rumble).connect(roomGain);
-    s3.start(0, 1.3);
     for (const [f, detune] of [[110, -4], [164.8, 5], [220.5, 0]]) {
       const o = ctx.createOscillator();
       o.type = "sine";
@@ -150,13 +188,8 @@ class VillageAudio {
     this.ocean.gain.gain.setTargetAtTime(ocean * 0.5, t, 0.4);
     this.fall.gain.gain.setTargetAtTime(fall * 0.32, t, 0.3);
     this.room.gain.gain.setTargetAtTime(interior * 0.6, t, 0.5);
-    this.interior = interior;
     this.outside = 1 - interior;
     const now = performance.now();
-    if (interior > 0.5 && now > this.crackle) {
-      this.crackle = now + 60 + Math.random() * 380;
-      this.pop(0.05 + Math.random() * 0.12);
-    }
     if (this.outside > 0.5 && now > this.birds) {
       if (this.birds) this.chirp();
       this.birds = now + 5000 + Math.random() * 9000;
@@ -190,58 +223,22 @@ class VillageAudio {
     return o;
   }
 
-  land(strength: number) {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    const pitch = 0.9 + Math.random() * 0.2;
-    this.tone(t, "sine", 210 * pitch, 80 * pitch, 0.12 + strength * 0.08, 0.12 + strength * 0.2);
-    this.burst(t, 0.06 + strength * 0.05, 0.05 + strength * 0.1, this.filter("lowpass", 700 + strength * 500, 1.2));
-  }
-  jump() {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    const o = this.tone(t, "sine", 260, 720, 0.2, 0.16, 0.01);
-    this.lfo(18, 25, o.frequency);
+  move(strength: number) {
+    this.play("SlimeMove2", 0.22 + strength * 0.12, 0.055, 0.95 + Math.random() * 0.1);
   }
   rustle(strength = 1) {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    for (let k = 0; k < 5; k++)
-      this.burst(
-        t + k * 0.045 + Math.random() * 0.03,
-        0.05 + Math.random() * 0.06,
-        (0.04 + Math.random() * 0.05) * strength,
-        this.filter("bandpass", 2600 + Math.random() * 2400, 0.9),
-      );
+    const now = performance.now();
+    if (now < this.nextRustle) return;
+    this.nextRustle = now + 330;
+    this.play(this.secondBush ? "WalkInBush2" : "WalkInBush", 0.64 * strength, 0.26);
+    this.secondBush = !this.secondBush;
   }
   doorOpen() {
-    if (!this.ready) return;
-    const ctx = this.ctx!;
-    const t = ctx.currentTime;
-    this.burst(t, 0.05, 0.25, this.filter("bandpass", 2800, 2));
-    this.tone(t, "square", 1700, 1500, 0.02, 0.04);
-    // Creak: a buzzy source pushed through a sweeping resonant filter, chopped by stick-slip.
-    const o = ctx.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.setValueAtTime(62, t + 0.08);
-    o.frequency.linearRampToValueAtTime(88, t + 0.5);
-    o.frequency.linearRampToValueAtTime(70, t + 0.95);
-    const band = this.filter("bandpass", 600, 14);
-    band.frequency.setValueAtTime(520, t + 0.08);
-    band.frequency.linearRampToValueAtTime(1350, t + 0.45);
-    band.frequency.linearRampToValueAtTime(760, t + 0.95);
-    const chop = ctx.createGain();
-    chop.gain.value = 0.5;
-    this.lfo(23, 0.5, chop.gain);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, t + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.32, t + 0.2);
-    g.gain.setValueAtTime(0.3, t + 0.7);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
-    o.connect(band).connect(chop).connect(g).connect(this.master);
-    o.start(t + 0.08);
-    o.stop(t + 1.1);
-    this.tone(t + 0.95, "sine", 95, 50, 0.18, 0.2);
+    this.play("WoodDoorOpen", 0.72);
+    this.play("MagicOpenDoor", 0.43);
+  }
+  exitDoor() {
+    this.play("MagicOpenDoor", 0.58);
   }
   doorClose() {
     if (!this.ready) return;
@@ -251,22 +248,26 @@ class VillageAudio {
     this.burst(t + 0.09, 0.025, 0.18, this.filter("highpass", 3200, 1));
     this.tone(t + 0.09, "triangle", 2100, 1900, 0.03, 0.05);
   }
-  portal() {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    for (let k = 0; k < 4; k++) this.tone(t + k * 0.06, "sine", 520 * (1 + k * 0.5), 1400 * (1 + k * 0.3), 0.5, 0.05);
-    this.burst(t, 0.6, 0.06, this.filter("bandpass", 5000, 3));
-  }
   bell() {
-    if (!this.ready || this.outside < 0.5) return;
-    const t = this.ctx!.currentTime;
-    for (const [f, g] of [[740, 0.08], [1110, 0.05], [1665, 0.03], [2220, 0.015]])
-      for (const at of [t, t + 0.55]) this.tone(at, "sine", f, f * 0.995, 1.4, g, 0.003);
+    this.play("ShipBell", 0.55);
   }
   click() {
-    if (!this.ready) return;
-    const t = this.ctx!.currentTime;
-    this.tone(t, "triangle", 900, 620, 0.06, 0.06);
+    this.play("UIClick", 0.3);
+  }
+  zoom() {
+    this.play("SoftWoosh", 0.8, 0.075);
+  }
+  bookHover() {
+    const now = performance.now();
+    if (!this.ready || this.muted || now < this.nextBookHover) return;
+    this.nextBookHover = now + 140;
+    this.play("BookHover", 1.1, 0.145);
+  }
+  bookPlace() {
+    this.play("BookPlace", 2.2, 0.12);
+  }
+  pageChange() {
+    this.play("PageChange", 2.1, 0.15);
   }
   private chirp() {
     if (!this.ready) return;
@@ -275,11 +276,6 @@ class VillageAudio {
     const notes = 2 + Math.floor(Math.random() * 4);
     for (let k = 0; k < notes; k++)
       this.tone(t + k * 0.12, "sine", base * (1 + (k % 2) * 0.18), base * 1.35, 0.07, 0.025, 0.004);
-  }
-  private pop(strength: number) {
-    if (!this.ready || this.interior < 0.5) return;
-    const t = this.ctx!.currentTime;
-    this.burst(t, 0.01 + Math.random() * 0.03, strength, this.filter("highpass", 1500 + Math.random() * 2500, 0.8));
   }
 }
 

@@ -1,0 +1,606 @@
+{
+  "bike-skate-obby": {
+    "genre": "Obby · Parkour bằng xe đạp và giày trượt",
+    "summary": "Game vượt chướng ngại vật bằng xe đạp hoặc giày trượt. Nhân vật dùng IK, mỗi phương tiện có cơ chế vật lý riêng. Giữa các lượt chơi, người chơi có thể thu thập, đánh cắp và nâng cấp.",
+    "overview": "Trong Bike & Skate Obby, người chơi chọn xe đạp hoặc giày trượt rồi chinh phục đường đua riêng của từng loại. Giữa các lượt, họ thu thập nhân vật vào lồng trưng bày, đánh cắp nhân vật từ căn cứ đối thủ, bán nhân vật, nâng cấp tốc độ và nhận thu nhập thụ động kể cả khi offline. Một boss canh giữ bản đồ.",
+    "systems": "• Hệ thống di chuyển dùng CharacterController với các motor có thể thay thế cho đi bộ, đạp xe, trượt và leo trèo. Hệ thống hỗ trợ tăng tốc, giảm tốc và nâng cấp tốc độ.\n• Mỗi phương tiện có state machine riêng. Xe đạp có trạng thái đứng yên, di chuyển và nhảy. Giày trượt có thêm nhảy cao và rơi.\n• Two-Bone IK trong Animation Rigging giữ chân trên bàn đạp và tay trên ghi đông.\n• Tốc độ di chuyển quyết định vòng quay bánh xe. Xe nghiêng khi rẽ, có mô phỏng bàn đạp, vệt chuyển động và vệt khi rơi.\n• Hệ thống sưu tầm gồm bộ sinh nhân vật theo độ hiếm và hệ số điều chỉnh, lồng trưng bày, đánh cắp, bán, nâng cấp, thu nhập thụ động và offline, quà miễn phí và danh mục nhân vật.\n• State machine của boss gồm ngủ, đi tuần, truy đuổi và tấn công. Tôi cũng xây dựng bộ quản lý object pooling.",
+    "architecture": "PlayerMovement truyền MotorContext gồm input, hướng theo camera, tốc độ và vận tốc của CharacterController cho IMotor hiện hành. PlayerStateMachine chọn motor và bộ điều khiển nhảy. Để thêm phương tiện, chỉ cần bổ sung motor, bộ điều khiển nhảy và các trạng thái tương ứng. Input, camera và UI vẫn giữ nguyên. Studio dùng chung nền tảng này cho các game obby.",
+    "challenges": "Khi camera chạy cố định ở 60 fps, bánh xe quay nhanh trông như đang quay ngược. Tôi giới hạn tốc độ quay hiển thị của lốp xe.\n\nĐể nhân vật ngồi xe tự nhiên hơn, các mục tiêu IK của chân và tay bám vào bàn đạp và ghi đông đang chuyển động. Khi xuống xe, tư thế chuyển dần về animation gốc.\n\nTôi dùng jump buffer và trạng thái nhảy cao riêng để giày trượt phản hồi nhanh trên dốc và sát mép đường.",
+    "outcomes": "Hai chế độ chơi cùng chạy trên một hệ thống di chuyển dùng chung với các game obby khác của studio.",
+    "skills": [
+      {
+        "title": "Điều khiển phương tiện",
+        "detail": "Motor xe đạp và giày trượt dùng đường cong tăng tốc, nâng cấp tốc độ, trọng lực và độ nghiêng theo hướng rẽ trên CharacterController."
+      },
+      {
+        "title": "Animation nhân vật theo chuyển động",
+        "detail": "Two-Bone IK giữ tay và chân đúng vị trí, mô phỏng trục bàn đạp và tính vòng quay bánh xe theo tốc độ."
+      },
+      {
+        "title": "State machine dễ mở rộng",
+        "detail": "Các trạng thái theo phương tiện và state machine của boss dùng chung lớp trừu tượng cho motor và bộ điều khiển nhảy."
+      },
+      {
+        "title": "Cảm giác điều khiển",
+        "detail": "Jump buffer, nhảy cao, vệt chuyển động, hiệu ứng tiếp đất và rơi, cùng giới hạn tốc độ quay bánh xe để tránh hiện tượng quay ngược ở 60 fps."
+      },
+      {
+        "title": "Thu nhập thụ động và sưu tầm",
+        "detail": "Sinh nhân vật theo độ hiếm, quản lý lồng, đánh cắp, bán, nâng cấp, thu nhập offline và quà tặng."
+      }
+    ],
+    "galleryAlt": [
+      "Nhân vật đạp xe qua đường đua obby",
+      "Nhảy cao vượt khoảng trống bằng giày trượt",
+      "Màn hình chọn xe đạp hoặc giày trượt"
+    ],
+    "videoAlt": "Video gameplay Bike & Skate Obby"
+  },
+  "flow-out": {
+    "genre": "Puzzle · Dẫn nước và phân loại màu",
+    "summary": "Di chuyển các khối để dẫn nước màu qua nhà máy. Mỗi nước đi thay đổi những lối mà dòng nước có thể đi qua.",
+    "overview": "Trò chơi kết hợp tìm đường và phân loại màu. Người chơi sắp xếp lại các khối để từng dòng nước chảy đúng hướng.",
+    "ownership": "Là lập trình viên Unity chính, tôi xây dựng màn hình chính và cửa hàng, tích hợp thanh toán và phân tích dữ liệu, đồng thời điều tra các vấn đề về độ ổn định trên Android.",
+    "skills": [
+      {
+        "title": "Quy trình mua hàng",
+        "detail": "Tôi kết nối cửa hàng với các bước khởi tạo thanh toán, xác thực giao dịch và trao thưởng."
+      },
+      {
+        "title": "Theo dõi sự kiện",
+        "detail": "Tôi ghi nhận sự kiện trong game cho báo cáo nội bộ, Firebase Analytics và AppsFlyer."
+      },
+      {
+        "title": "Độ ổn định trên thiết bị di động",
+        "detail": "Tôi dùng báo cáo crash và công cụ theo dõi hiệu năng để điều tra và sửa lỗi crash, ANR."
+      },
+      {
+        "title": "Thiết bị cấu hình thấp",
+        "detail": "Tôi tối ưu hiệu năng lúc chạy và giảm dung lượng ứng dụng cho các thiết bị có ít tài nguyên."
+      }
+    ]
+  },
+  "grill-cooking": {
+    "genre": "Puzzle · Xếp xiên nướng theo luật match-3",
+    "summary": "Game giải đố match-3 trên vỉ nướng. Người chơi xếp thịt, hải sản và rau củ thành các nhóm nguyên liệu giống nhau trên xiên.",
+    "overview": "Ở mỗi màn, người chơi sắp xếp lại nguyên liệu giữa các xiên nướng. Tôi mở rộng luật giải đố và bổ sung hoạt động giữa các màn.",
+    "ownership": "Tôi hỗ trợ nhóm Unity bổ sung chướng ngại vật, chế độ chơi phụ, sự kiện trong game và tính năng mua hàng trong ứng dụng.",
+    "skills": [
+      {
+        "title": "Lập trình cơ chế giải đố",
+        "detail": "Tôi xây dựng các hệ thống chướng ngại vật mới và chế độ phụ cho màn giải đố."
+      },
+      {
+        "title": "Sự kiện online và offline",
+        "detail": "Tôi phát triển tính năng LiveOps cho cả người chơi có kết nối mạng lẫn người chơi offline."
+      },
+      {
+        "title": "Tích hợp cửa hàng",
+        "detail": "Tôi xử lý việc khởi tạo thanh toán, xác thực giao dịch và trao vật phẩm đã mua."
+      }
+    ]
+  },
+  "hide-and-seek": {
+    "genre": "Trốn tìm theo nhóm · Ngụy trang bằng sơn",
+    "summary": "Người trốn lấy màu từ màn chơi rồi tô lên người để hòa vào khung cảnh. AI đi tìm so sánh những phần cơ thể nhìn thấy được với nền phía sau.",
+    "overview": "Paint Hunt and Hide là game trốn tìm trên di động xoay quanh khả năng ngụy trang. Trước mỗi trận, người chơi được phân vai. Người trốn lấy màu trực tiếp từ tường, sàn và đồ vật, tô lên người rồi đứng yên ở nơi có màu nền phù hợp. Người đi tìm phải lùng khắp bản đồ và chạm vào người trốn trước khi hết giờ.\n\nNhững người chơi còn lại là bot AI mô phỏng người thật. Bot trốn đi tới điểm lấy sơn, leo vào vị trí và giữ tư thế. Bot tìm lục soát từng phòng, nghe tiếng động và chỉ phát hiện người có màu khác nền phía sau. Người chơi có thể dùng Freeze để tạm dừng tất cả người đi tìm hoặc xem quảng cáo nhận thưởng để đổi vai.",
+    "systems": "• Tô màu lúc chạy. GPU raster hóa nét cọ vào Render Texture riêng của từng nhân vật. Hệ thống đặt dấu cọ cách đều nhau, có thư viện cọ và công cụ lấy màu từ môi trường.\n• Nhận biết ngụy trang. Bot tìm dùng raycast tới các điểm trên cơ thể mục tiêu, so màu với nền trong không gian HSV và tăng dần độ chắc chắn theo thời gian.\n• Lacel.Bots là framework mô phỏng người chơi theo mô-đun, hỗ trợ thay thế hành vi, blackboard, tính cách, sai sót có chủ ý, tên và skin riêng.\n• Luồng trận đấu giữ vai trò qua bước tải scene, ẩn hiện vật thể theo phe, có giai đoạn chuẩn bị cho người trốn, bộ đếm theo vai trên HUD và màn hình kết quả.\n• Phân bổ thời điểm bắt người trong suốt trận để tránh kết thúc chỉ sau vài giây.\n• Người chơi và bot trốn đều phát ra tiếng khi tô lại màu. Người trốn phải cân nhắc rủi ro bị nghe thấy khi dừng lại để sơn.\n• Booster Freeze, đổi vai, skin và vũ khí cho người tìm, nhiều bản đồ có NavMesh đã bake, điều chỉnh vai bằng Remote Config, luồng đánh giá game và ad mediation.",
+    "architecture": "SDK tô màu xử lý pixel trên GPU. Trong lúc chơi, hệ thống không gọi SetPixel, Apply hay ReadPixels. Nét cọ được xếp vào các mảng uniform rồi gửi đi bằng một draw call mỗi frame. Với nhân vật có animation, BakeMesh tạo bản chụp skinned mesh cho MeshCollider để RaycastHit.textureCoord lấy được UV đúng với tư thế hiện tại. Công cụ lấy màu đi theo chuỗi Raycast → MeshCollider → textureCoord → GetPixelBilinear, không đọc frame buffer. SDK đã có gói dữ liệu nét vẽ và interface truyền tải để hỗ trợ đồng bộ multiplayer.\n\nTrong Lacel.Bots, BotBrain tự tìm mọi component triển khai IBotSensor. Nhờ đó tôi thêm CamouflageDetector như một giác quan mới mà vẫn giữ nguyên framework. Hành vi là các plug-in [SerializeReference] tự chấm điểm, không phụ thuộc vào state machine dùng enum hay quy tắc chuyển trạng thái viết cứng. Các service được truyền vào qua dependency injection. Một tick service thay cho nhiều hàm Update, còn event bus thay cho polling. CamouflageEvaluator chỉ tính toán trên dữ liệu mẫu, tách biệt với raycast nên có thể kiểm thử trong Edit Mode.",
+    "challenges": "Để giảm chi phí phát hiện trên di động, cảm biến chạy theo tần số cố định, loại mục tiêu ngoài góc nhìn trước khi bắn tia và luân phiên các điểm lấy mẫu qua từng lượt. Hai bot tìm ở 5 Hz với 8 điểm cơ thể dùng khoảng 160 raycast mỗi giây, nhẹ hơn nhiều so với render bằng camera riêng.\n\nKhoảng cách RGB đôi khi khác cảm nhận bằng mắt. Trong phòng tối, xanh navy và đen trông giống nhau, còn xám và nâu vẫn khác biệt. Tôi chuyển sang HSV và giảm trọng số độ sáng.\n\nBot tìm quá giỏi từng bắt hết người trốn chỉ trong vài giây đầu. Tôi phân bổ lượt bắt trên toàn trận và cho bot trốn giữ nguyên chỗ nấp một lúc sau khi nguy hiểm qua đi. Rời chỗ ngay khi điểm nguy hiểm giảm xuống dưới ngưỡng sẽ khiến bot dễ bị nhận ra.\n\nTrên máy chậm, nét vẽ dễ bị đứt đoạn. Tôi xem input là một đường đi và đặt dấu cọ cách đều dọc đường để nét vẫn liền khi vuốt nhanh ở fps thấp.",
+    "outcomes": "Từ prototype điểm lấy sơn đến bản phát hành mất khoảng năm tuần. Game có ba bản đồ, AI cho cả hai phe, booster, cấu hình vai bằng Remote Config và luồng đánh giá. Các dự án khác của studio cũng sử dụng SDK tô màu và Lacel.Bots.",
+    "skills": [
+      {
+        "title": "Tô màu trên GPU",
+        "detail": "Render Texture riêng cho mỗi nhân vật, một draw call mỗi frame, dấu cọ cách đều, lấy màu từ môi trường và UV đúng trên skinned mesh chuyển động. CPU không xử lý pixel."
+      },
+      {
+        "title": "AI nhận diện ngụy trang",
+        "detail": "Bot tìm dùng raycast lấy mẫu cơ thể, so màu nền trong HSV và tích lũy độ chắc chắn theo thời gian với tần số và số tia giới hạn."
+      },
+      {
+        "title": "Framework mô phỏng người chơi",
+        "detail": "Lacel.Bots có cảm biến, blackboard, hành vi plug-in tự chấm điểm, tính cách, danh tính và một lớp riêng tạo sai sót có chủ ý."
+      },
+      {
+        "title": "Cân bằng game bằng AI",
+        "detail": "Điều tiết nhịp bắt người, tạo tiếng động khi sơn lại, cho bot kiên trì ẩn nấp và bổ sung booster Freeze."
+      },
+      {
+        "title": "Kiến trúc dễ kiểm thử",
+        "detail": "Tách phép tính điểm khỏi truy vấn Unity, truyền service từ bên ngoài, dùng một tick service và event bus để giảm phụ thuộc vào singleton và polling."
+      },
+      {
+        "title": "Công cụ Editor",
+        "detail": "Thiết lập scene và prefab cho người tìm bằng một lần bấm, Inspector cho đối tượng tô màu, cấu hình trọng số điểm sơn theo bản đồ và lớp hiển thị debug."
+      }
+    ],
+    "galleryAlt": [
+      "Người trốn đứng yên với màu sơn trùng màu tường",
+      "Dùng cọ lấy màu từ môi trường",
+      "Người tìm lục soát phòng để phát hiện người trốn đã ngụy trang"
+    ],
+    "videoAlt": "Video gameplay Paint Hunt and Hide"
+  },
+  "hyper-ragdoll": {
+    "genre": "Physics sandbox · Active ragdoll",
+    "summary": "Trong sandbox vật lý này, NPC dùng active ragdoll có thể bị bầm, bỏng, gãy xương và chảy máu. Chúng phản ứng với nhau, với hơn 25 vũ khí và 20 loại bẫy.",
+    "overview": "Trong Ragdoll Realistic Fight Blox trên di động, người chơi đi quanh công viên, tạo hình nhân và thử các công cụ trên thanh trang bị với NPC có cơ thể được mô phỏng đầy đủ. Trang bị gồm súng trọng lực, dây thừng, katana, cưa máy, súng phun lửa, railgun, súng điện, súng hư không, bóng bay, còng và vật ném. Bản đồ còn có con lắc, máy ép, máy nghiền, tàu hỏa, quạt, đại bác, tên lửa, chất độc, băng, hố chông và lồng khủng long T-rex.\n\nNPC có thể đi khập khiễng, bò, gọi tên bạn bè để cầu cứu, ngất do mất máu, được nhân viên y tế khiêng đi bằng cáng, được chôn ở nghĩa trang và trở lại dưới dạng zombie. Số lần K.O. giúp mở khóa vũ khí mới.",
+    "systems": "• Active ragdoll cho từng xương có bốn chế độ. Animated chạy theo animation. Partial mô phỏng vùng trúng đòn và dùng lực cơ kéo về tư thế gốc. Full mô phỏng toàn thân thụ động hoặc có lực cơ. Blending chuyển dần từ tư thế vật lý cuối về animation.\n• AI của NPC dùng NavMeshAgent. Chấn thương quyết định dáng đi khập khiễng hoặc bò khi một hay hai chân bị thương. NPC biết kêu cứu, sợ hãi và phản ứng với độ trễ như người thật.\n• Mô phỏng vết bầm, bỏng, gãy xương theo từng bộ phận, vết thương hở có tốc độ chảy máu giảm theo chu kỳ bán rã, thể tích máu, nhịp tim, ngừng tim và UI điện tâm đồ.\n• Hiệu ứng X-ray khi gãy xương biến da thành phim X-quang, hiện bộ xương bên trong, lan vết nứt từ điểm gãy và làm chậm thời gian.\n• Vũ khí, vật ném có xem trước quỹ đạo, bẫy, xe cộ, nhân viên y tế, đội khiêng cáng, nghĩa trang và zombie.\n• Đặt lại bản đồ tại chỗ, tái sử dụng đồ vật qua pool, slow motion và phân tích dữ liệu mỗi lượt chơi.",
+    "architecture": "RagdollManager cập nhật NPC theo ngân sách từng frame. Phản ứng vật lý xảy ra ngay, còn phản ứng xã hội có độ trễ ngắn. Màu chấn thương đi qua MaterialPropertyBlock. Bộ phận lành không gắn block nên vẫn được batch. Shader da NPC tự viết hiển thị dấu thương trong không gian bind pose.\n\nCác công cụ Editor tạo prefab ragdoll từ FBX. Giới hạn ConfigurableJoint bao trùm mọi tư thế trong 15 clip animation và có thêm biên dự phòng, giúp xương luôn nằm trong giới hạn khi chuyển sang vật lý. Các công cụ riêng kết nối vũ khí, bẫy, nhân viên y tế, cáng, xe, FX và thư viện SFX. Khi tải bản đồ, MapResetter lưu bản sao bất hoạt của NPC, xe, bẫy và đồ vật. Mỗi lần đặt lại, hệ thống thay cả nhóm cùng lúc để giữ các tham chiếu nội bộ.",
+    "challenges": "Khớp từng giật hoặc xoay liên tục khi xương chuyển sang mô phỏng giữa animation. Tôi tính giới hạn khớp từ toàn bộ biên độ animation và khóa hẳn những trục không cần chuyển động.\n\nĐể ragdoll chuyển động mượt khi làm chậm thời gian, SlowMotion điều chỉnh bước vật lý theo time scale và tự chạy theo unscaled time. Nhờ đó hiệu ứng tự kết thúc đúng lúc.\n\nVới phiên chơi dài trên di động, tôi giới hạn số lượng và thời gian tồn tại của đồ vật trong pool, đồng thời đặt lại bản đồ ngay tại scene hiện tại.",
+    "outcomes": "Trong khoảng ba tuần, prototype phát triển thành sandbox hoàn chỉnh trên iOS với nhiều nhóm vũ khí, mở khóa theo số lần K.O., thanh trang bị 8 ô, hướng dẫn, hiệu ứng ragdoll, analytics và ad mediation bằng AppLovin MAX cùng Pangle.",
+    "skills": [
+      {
+        "title": "Vật lý active ragdoll",
+        "detail": "Chuyển từng xương giữa kinematic và mô phỏng, dùng lực cơ bám animation, phản ứng cục bộ và chuyển mượt từ tư thế vật lý về Animator."
+      },
+      {
+        "title": "Mô phỏng chấn thương và y tế",
+        "detail": "Vết bầm, bỏng và gãy xương theo từng bộ phận, chảy máu theo chu kỳ bán rã, thể tích máu, nhịp tim, ngừng tim và đường điện tâm đồ P-QRS-T sinh bằng thuật toán."
+      },
+      {
+        "title": "AI trong gameplay",
+        "detail": "NPC di chuyển theo chấn thương, gọi cứu trợ, được sơ cứu và khiêng cáng, chôn cất rồi hồi sinh thành zombie. Chi phí được giới hạn theo frame."
+      },
+      {
+        "title": "Shader và VFX",
+        "detail": "Shader X-ray và nứt xương, vết thương trên shader da, hiệu ứng năng lượng, hư không, dung nham, chất lỏng, máu, mảnh vỡ và va chạm slow motion."
+      },
+      {
+        "title": "Vũ khí và tương tác",
+        "detail": "Hơn 25 món gồm súng trọng lực, dây thừng nối bằng khớp giới hạn mềm, vũ khí cận chiến, súng và vật ném có xem trước đường bay. Two-Bone IK hỗ trợ ngắm và đặt tay."
+      },
+      {
+        "title": "Quy trình trong Editor",
+        "detail": "Tạo prefab ragdoll, bộ xương, Animator, vũ khí, bẫy, nhân viên y tế, cáng, xe và thư viện SFX bằng một lần bấm."
+      },
+      {
+        "title": "Trạng thái và bộ nhớ lúc chạy",
+        "detail": "Chụp trạng thái và khôi phục scene tại chỗ, giới hạn pool đồ vật và ghi nhận thống kê kể cả khi ứng dụng bị đóng lúc chạy nền."
+      }
+    ],
+    "galleryAlt": [
+      "NPC ragdoll bị bẫy hất tung trong công viên",
+      "Hình ảnh X-ray của xương gãy khi thời gian chậm lại",
+      "Thanh vũ khí và bảng chấn thương có máy theo dõi nhịp tim"
+    ],
+    "videoAlt": "Video gameplay Ragdoll Realistic Fight Blox"
+  },
+  "kawaii-tower": {
+    "genre": "Casual obby · Leo tháp và phối đồ",
+    "summary": "Mỗi cánh cổng trên tòa tháp vượt chướng ngại vật màu pastel đều thay đổi trang phục của bạn. Hãy đua với các đối thủ AI trên những tòa tháp theo mùa và về đích bằng một điệu nhảy.",
+    "overview": "Rather Kawaii: Outfit Tower là game obby trên di động. Người chơi vượt qua các cú nhảy, thang leo, thang máy và bẫy để lên đỉnh tháp. Trên đường đi, các cổng phụ kiện cho phép chọn tóc, kính, vòng cổ, áo, quần, giày, cánh và vật cầm tay. Checkpoint, booster, cổng dịch chuyển, jetpack và máy chạy bộ giúp duy trì nhịp chơi. Các đối thủ AI cũng leo cùng đường và thay đồ qua cùng những cánh cổng.\n\nGame có nhiều tháp theo chủ đề gồm Kawaii, Halloween, Pumpkin, KDA, Makeup và Giáng sinh. Tháp Giáng sinh có tuyết, xe trượt tuyết bay ngang và đoạn phim nhảy mừng chiến thắng.",
+    "systems": "• Bộ điều khiển nhân vật dùng state machine gồm Idle, Walk, Run, Jump, Fall, Climb, Jetpack, Treadmill và Death. Các motor của CharacterController và bộ điều khiển nhảy có thể thay thế, cấu hình qua ScriptableObject.\n• Hệ thống phụ kiện xử lý riêng từng vị trí như mặt, tay, áo, quần, giày, cánh và vật phẩm bật tắt. Cấu hình được tạo tự động. Cổng có thể miễn phí hoặc cần xem quảng cáo để mở.\n• Đối thủ AI tìm đường bằng NavMesh, tính toán cú nhảy, nhận diện nguy hiểm và được sinh từ pool.\n• Tiến trình, checkpoint, bảng xếp hạng, cửa hàng skin, bệ đổi giới tính, booster, quà online và bản đồ theo mùa.",
+    "architecture": "Gameplay chạy trên lớp Services.* quản lý dữ liệu người chơi, phụ kiện, tiến trình, cổng, máu, skin, vệt chuyển động, âm thanh, input, tracking, bảng xếp hạng và tải scene. Mỗi service được khởi tạo một lần để các component trong scene sử dụng. Mô-đun bot riêng gồm Brain, Sensor, Motor, Navigator và JumpPlanner. Bot lập kế hoạch trên NavMesh nhưng di chuyển bằng CharacterController để tuân thủ cùng quy tắc vật lý với người chơi.\n\nCác bệ trưng bày skin và brainrot đăng ký với bộ quản lý culling tập trung. Bộ quản lý kiểm tra luân phiên một lượng cố định mỗi tick để chi phí mỗi frame ổn định khi số bệ tăng lên.",
+    "challenges": "Khi bot nhảy hụt, bộ lập kế hoạch tính cú nhảy qua khe và nhảy xuống giữa các vùng NavMesh dựa trên quãng chạy đà và thời gian bay lên. Điểm bật nhảy phân bố dọc mép để bot không xếp hàng tại một chỗ. Hệ thống tạm bỏ qua các điểm tiếp đất liên tục thất bại.\n\nKhi nhiều bot chết vì cùng một bẫy, bộ xử lý truy ngược từ trigger tới bẫy và lưu kết quả theo collider. Thông báo chung giúp bot khác biết cần đợi bẫy tắt.\n\nVới các tháp theo mùa có quy mô lớn, tôi dùng sàn làm occluder, chia sẻ mesh trùng lặp, gộp collider, áp dụng batching và culling theo khoảng cách với ngân sách mỗi tick, đồng thời giảm dung lượng build.",
+    "outcomes": "Game phát hành trên App Store ở phiên bản 1.7. Các bản cập nhật sau đó bổ sung tháp Halloween và Giáng sinh.",
+    "skills": [
+      {
+        "title": "Bot AI đua leo tháp",
+        "detail": "Tách tìm đường NavMesh khỏi CharacterController, tính cú nhảy qua khe hoặc xuống thấp, dùng thang và thang máy, chờ bẫy và tái sử dụng bot có tính cách lười biếng hoặc ưa parkour."
+      },
+      {
+        "title": "Trang phục theo dữ liệu",
+        "detail": "Cổng phụ kiện, bộ xử lý từng vị trí và cấu hình tự sinh. Bot tự chọn phụ kiện độc lập với lượt chơi của người dùng, kể cả vật phẩm họ chưa mua."
+      },
+      {
+        "title": "Điều khiển bằng state machine",
+        "detail": "Chín trạng thái trên các motor và bộ điều khiển nhảy có thể thay thế. Input buffer giúp giữ lệnh nhảy khi chạy qua vật cản hình cầu."
+      },
+      {
+        "title": "Sàn bàn phím tương tác",
+        "detail": "Hàng nghìn phím dùng chung mesh và material qua Graphics.RenderMeshInstanced. Lưới không gian tìm điểm tiếp xúc. Danh sách hoạt động chỉ cập nhật phím đang lún hoặc bật lên."
+      },
+      {
+        "title": "Hiệu năng di động",
+        "detail": "Culling theo khoảng cách luân phiên với ngân sách cố định, sàn occluder, mesh dùng chung, tối ưu collider và batching, giảm dung lượng và phân tích Build Report."
+      },
+      {
+        "title": "Nội dung theo mùa",
+        "detail": "Tháp Halloween và Giáng sinh, cảnh nhảy mừng với dolly camera, cân chỉnh qua Remote Config, ad mediation và SDK attribution."
+      },
+      {
+        "title": "Công cụ Editor",
+        "detail": "Cửa sổ chọn phụ kiện, tạo cấu hình phụ kiện, căn hàng cổng, chuyển đổi và đánh lại số node cho bot."
+      }
+    ],
+    "galleryAlt": [
+      "Người chơi leo tháp Kawaii màu pastel tới cổng phụ kiện",
+      "Chọn giữa hai cổng trang phục trên đường đua",
+      "Tháp Giáng sinh với đối thủ AI và đồ trang trí lễ hội"
+    ],
+    "videoAlt": "Trailer gameplay Rather Kawaii: Outfit Tower"
+  },
+  "mimic-party": {
+    "genre": "Game tiệc tùng · Bắt chước giọng nói",
+    "summary": "Nghe âm thanh meme, bắt chước trước micro và so điểm trên sân khấu với các thí sinh AI. Khán giả sẽ ném cà chua hoặc hoa tùy theo phần thi.",
+    "overview": "Mix Voice: Fun Meme Party (Mimic Party) biến trò bắt chước âm thanh thành một gameshow. Người chơi chọn gói âm thanh như Anime, TikTok hoặc Meme, ghép trận rồi thi qua nhiều vòng. Mỗi vòng, máy quay thưởng chọn âm thanh, phát bản gốc rồi người chơi thu bản bắt chước. Các thí sinh lần lượt biểu diễn trước micro. Khi đến lượt người chơi, game phát bản thu của họ. Điểm thấp sẽ bị ném cà chua, điểm cao được tặng hoa. Booster Mute khiến đối thủ phát ra tiếng xì hơi giữa phần thi hát.",
+    "systems": "• Xin quyền dùng micro khi chạy, có giới hạn thời gian chờ, thu liên tục từng mẫu và hỗ trợ dừng sớm.\n• So sánh bản thu với âm thanh gốc để chấm từ 0 đến 100 điểm.\n• Luồng chơi gồm chọn gói âm thanh, mô phỏng ghép trận, chào sân, thi nhiều vòng và công bố người thắng.\n• Bot thi bằng bản bắt chước đã đổi cao độ. Điểm được tính trước để giữ trận đấu sít sao.\n• Khán giả ném đồ bằng particle trong world space, vết bắn lên màn hình dùng sprite sheet và pooling, loa co giãn theo nhịp.\n• Skin, quảng cáo nhận thưởng và xen kẽ, quản lý sự đồng ý qua UMP, analytics và hướng dẫn.",
+    "architecture": "MimicAudioAnalysis trích xuất đặc trưng từ clip bằng cửa sổ RMS 10 ms loại bỏ tiếng tách đơn lẻ, đường bao chuẩn hóa 256 điểm, các đỉnh cách nhau một khoảng tối thiểu trên đường bao đã làm mượt, RMS tổng và thời lượng có âm thanh. Compare() tính 25% theo tỷ lệ năng lượng, 25% theo độ khớp đỉnh bằng cách ghép tham lam với đỉnh gần nhất trong ngưỡng và 50% theo độ tương đồng đường bao, sau đó nhân với tỷ lệ thời lượng. Đặc trưng bản gốc chỉ tính một lần cho mỗi âm thanh nên việc chấm trên thiết bị khá nhẹ.\n\nCông cụ Editor tạo ScriptableObject cho từng gói âm thanh từ cấu trúc thư mục. Mỗi gói có một thư mục, mỗi âm thanh có thư mục con chứa bản gốc và bản bắt chước của bot.",
+    "challenges": "Để chấm công bằng mà không cần nhận diện lời nói, tôi so sánh đường bao và các đỉnh. Hai yếu tố này phản ánh nhịp điệu và cách thay đổi âm lượng đặc trưng của meme.\n\nCà chua lăn, hiệu ứng bắn lên màn hình và quảng cáo làm game tạm dừng theo nhiều cách. Tôi đồng bộ thời gian của particle và UI với scaled time, rồi khôi phục time scale sau mỗi quảng cáo.",
+    "outcomes": "Từ prototype thu âm bằng micro đến bản phát hành Google Play mất khoảng một tuần, bao gồm analytics, quảng cáo, quản lý sự đồng ý và cấu hình vị trí quảng cáo từ xa.",
+    "skills": [
+      {
+        "title": "Phân tích và chấm điểm âm thanh",
+        "detail": "Tính RMS theo cửa sổ, trích xuất đường bao, tìm đỉnh và chấm độ tương đồng theo trọng số trong thời gian thực trên di động."
+      },
+      {
+        "title": "Thu âm bằng micro",
+        "detail": "Xin quyền có thời hạn chờ, thu liên tục, dừng sớm và phát lại bằng AudioClip thông thường."
+      },
+      {
+        "title": "Luồng gameshow",
+        "detail": "Chào sân, đếm ngược, thu âm, xáo trộn thứ tự biểu diễn, chấm điểm và công bố kết quả theo vòng, có mô phỏng ghép trận."
+      },
+      {
+        "title": "Phản hồi sân khấu",
+        "detail": "Particle bay theo quỹ đạo trọng lực rồi lăn trên sân khấu, pool vết bắn lên màn hình, máy quay chọn âm thanh và loa nhún theo nhịp."
+      },
+      {
+        "title": "Công cụ nội dung",
+        "detail": "Công cụ Editor tạo thư viện âm thanh từ thư mục và chụp chân dung nhân vật cho UI."
+      }
+    ],
+    "galleryAlt": [
+      "Thí sinh biểu diễn trước micro trên sân khấu",
+      "Máy quay chọn âm thanh meme cho vòng thi",
+      "Kết quả vòng thi khi khán giả ném hoa"
+    ],
+    "videoAlt": "Video gameplay Mix Voice: Fun Meme Party"
+  },
+  "slide-jam": {
+    "genre": "Puzzle · Trượt khối và ghép màu",
+    "summary": "Trượt các khối màu qua cổng cùng màu. Chướng ngại vật giới hạn nước đi nên thứ tự đưa các khối ra khỏi bàn rất quan trọng.",
+    "overview": "Người chơi di chuyển từng khối trên bàn đến cổng cùng màu. Màn chơi kết thúc khi trên bàn không còn khối nào.",
+    "ownership": "Tôi dẫn dắt nhóm lập trình Unity của Slide Jam, xây dựng cơ chế trượt và ghép màu, hệ thống chướng ngại vật và state machine cho gameplay.",
+    "skills": [
+      {
+        "title": "Luồng chơi",
+        "detail": "Tôi xây dựng state machine quản lý gameplay và triển khai luật di chuyển khối, cổng và chướng ngại vật."
+      },
+      {
+        "title": "Chuyển động và phản hồi",
+        "detail": "Tôi tích hợp animation bằng DOTween và tạo chuyển động nhân vật bằng Spine."
+      },
+      {
+        "title": "Rendering",
+        "detail": "Tôi triển khai ánh sáng, shader và hiệu ứng hậu kỳ trong Universal Render Pipeline."
+      },
+      {
+        "title": "Phân tích dữ liệu",
+        "detail": "Tôi ghi nhận sự kiện gameplay cho hệ thống nội bộ, Firebase Analytics và AppsFlyer."
+      },
+      {
+        "title": "Hỗ trợ thiết bị",
+        "detail": "Tôi tối ưu hiệu năng lúc chạy và giảm dung lượng ứng dụng cho điện thoại cấu hình thấp."
+      }
+    ]
+  },
+  "steal-an-egg": {
+    "genre": "Casual simulator · Trộm, ấp và sưu tầm trứng",
+    "summary": "Lén mang trứng qua mặt boss canh tổ hoặc dùng cuốc đập trứng. Ấp trứng thành quái vật kiếm tiền trong nhà máy và khám phá các vùng sinh thái chuyển cảnh liền mạch.",
+    "overview": "Get Animal Egg Simulator (Steal an Egg) có hai chế độ. Trong Steal an Egg, người chơi luyện tốc độ trên máy chạy bộ, lao vào tổ, lấy trứng và mang về trước khi boss bắt kịp. Các đối thủ AI cũng tranh những quả trứng đó. Trong Break an Egg, người chơi dùng cuốc có thể nâng cấp để đập trứng ở nhiều vùng với bầu trời và ánh sáng chuyển tiếp mượt mà. Trứng nở trong nhà máy thành quái vật đi lại tự do, tạo thu nhập thụ động và bổ sung vào bộ sưu tập. Boss, sự kiện đấu trường, booster bong bóng cùng sự kiện giới hạn thời gian như Halloween và Verity liên tục thay đổi bản đồ.",
+    "systems": "• Trứng có máu, hitbox với kích thước tối thiểu, chuyển động nhún khi đứng yên, giữ kích thước trong world space khi đổi đối tượng cha lúc được mang đi, có ô ấp và cảnh mở trứng.\n• Trong nhà máy, thú nuôi đi trên NavMesh và tạo thu nhập theo thời gian. Trứng đang ấp tải trước quái vật sắp nở.\n• Boss canh tổ có trạng thái ngủ, tuần tra, cảnh giác, đuổi, tấn công và quay về. Có cảnh báo đỏ và boss đấu trường được cân chỉnh qua JSON từ xa.\n• Bot luyện tốc độ, đợi tại căn cứ, tranh trứng rơi, bám theo người mang trứng hiếm và ăn mừng khi giao trứng thành công.\n• Chuyển tiếp skybox, hiệu ứng hậu kỳ và ngày đêm giữa các vùng.\n• Cuốc, tự động vung cuốc, booster bong bóng, nâng cấp, hướng dẫn và sự kiện.",
+    "architecture": "Addressables tải quái vật theo ID. Sau mỗi lần tải lại script và trước mỗi bản build, công cụ Editor đồng bộ từng quái vật trong cấu hình trứng vào bundle riêng và gom tài nguyên chung vào một bundle. Khi chạy, MonsterPrefabCache tải song song prefab ở nền và giải phóng những prefab mà scene kế tiếp không cần.\n\nAreaEnvironmentBlender chuyển dần giữa các vùng bằng skybox lấy mẫu cubemap ngày và đêm của cả hai vùng, đồng thời tăng dần ảnh hưởng của volume profile đích trên một overlay volume. Asset shader giữ nguyên trong lúc chạy.\n\nTrong màn hình tải, ShaderWarmup biên dịch vài shader variant mỗi frame bằng ShaderVariantCollection và các GraphicsStateCollection ghi lại trên thiết bị cho pipeline state của Vulkan và Metal.",
+    "challenges": "Để tránh khựng lúc trứng nở, game bắt đầu tải quái vật từ những cú đập đầu tiên. Đến lúc xuất hiện, quái vật đã sẵn sàng trong bộ nhớ.\n\nĐể GPU di động không bị chặn ở frame đầu khi dùng shader, tôi warmup các variant trong màn hình tải.\n\nĐể cân bằng nhiều cấu hình trứng và quái vật, tôi làm cửa sổ Editor dạng bảng tính, cho phép chỉnh các cấu hình cạnh nhau, tô màu theo độ hiếm và chỉ lưu khi có yêu cầu.",
+    "outcomes": "Hai chế độ chơi, sự kiện theo mùa luân phiên cùng quy trình xử lý shader và Addressables hướng tới giảm thời gian tải và bộ nhớ trên di động.",
+    "skills": [
+      {
+        "title": "Tải asset và quản lý bộ nhớ",
+        "detail": "Mỗi quái vật có một bundle Addressables riêng và dùng chung một bundle tài nguyên. Tự động đồng bộ nhóm trước khi build, tải trước theo gameplay và giải phóng khi đổi scene."
+      },
+      {
+        "title": "Rendering và môi trường",
+        "detail": "Chuyển dần giữa các skybox, điều chỉnh phơi sáng ngày đêm, trộn overlay volume và tạo VFX cho trứng, cuốc và quá trình nở."
+      },
+      {
+        "title": "Shader warmup",
+        "detail": "Biên dịch dần variant khi tải, có tính đến khác biệt giữa OpenGL ES, Vulkan và Metal."
+      },
+      {
+        "title": "AI của boss và bot",
+        "detail": "State machine của boss canh tổ có tuần tra và cảnh giác, trận đấu boss trong đấu trường và bot mô phỏng người chơi thật."
+      },
+      {
+        "title": "Công cụ cho designer",
+        "detail": "Editor dạng bảng tính cho cấu hình trứng và quái vật, công cụ tạo FX cho cuốc và trứng vỡ, công cụ chụp biểu tượng trứng."
+      },
+      {
+        "title": "Sự kiện trong game",
+        "detail": "Sự kiện Halloween và Verity trên bản đồ có banner, thông báo, âm thanh và ảnh thu nhỏ trong bộ sưu tập. Các giá trị được chỉnh qua Remote Config."
+      }
+    ],
+    "galleryAlt": [
+      "Người chơi lén mang trứng qua boss canh tổ",
+      "Đập trứng hiếm bằng cuốc đã nâng cấp",
+      "Quái vật mới nở đi quanh nhà máy của người chơi"
+    ],
+    "videoAlt": "Video gameplay Get Animal Egg Simulator"
+  },
+  "wool-sorting": {
+    "genre": "Puzzle · Phân loại len 3D",
+    "summary": "Game giải đố 3D yêu cầu lần theo từng sợi len, tháo nút rối và phân loại sợi.",
+    "overview": "Người chơi gỡ một búi len rối trong không gian ba chiều. Các tham số màn chơi và nội dung sự kiện có thể thay đổi qua Firebase Remote Config.",
+    "ownership": "Là lập trình viên Unity chính, tôi xây dựng giao diện trang chủ và cửa hàng, tích hợp cấu hình màn chơi từ xa và xử lý quy trình mua hàng.",
+    "skills": [
+      {
+        "title": "Cân chỉnh màn chơi từ xa",
+        "detail": "Tôi kết nối tham số màn chơi và nội dung LiveOps với Firebase Remote Config để nhóm điều chỉnh từ xa."
+      },
+      {
+        "title": "Mua hàng và nhận thưởng",
+        "detail": "Tôi triển khai từ bước bắt đầu mua hàng đến xác thực giao dịch và trao thưởng."
+      },
+      {
+        "title": "Hiệu năng di động",
+        "detail": "Tôi tối ưu game khi chạy và giảm dung lượng bản build để hỗ trợ thiết bị cấu hình thấp."
+      }
+    ]
+  },
+  "active-ragdoll": {
+    "title": "Từ animation đến active ragdoll",
+    "summary": "Một cú đánh có thể hất lệch cánh tay trong khi NPC vẫn bước đi. Va chạm mạnh hơn có thể khiến cả người ngã xuống.",
+    "problem": "Nếu mỗi cú đánh đều chuyển toàn thân NPC sang mô phỏng vật lý, chu kỳ bước đi sẽ bị ngắt. Trả quyền điều khiển ngay cho animation lại có thể khiến cơ thể giật sang một tư thế khác.",
+    "constraints": "Cùng một nhân vật phải hỗ trợ phản ứng cục bộ, ngã toàn thân và phát lại ở tốc độ chậm.",
+    "solution": "Tôi cho từng xương chuyển từ animation sang mô phỏng rồi quay về. Khi phản ứng cục bộ, xương bị tác động phản hồi va chạm trong khi phần còn lại vẫn theo animation.",
+    "implementation": "Ở chế độ Partial, lực phục hồi kéo xương đang mô phỏng về tư thế animation. Full ragdoll có thể thả lỏng hoặc dùng lực cơ. Khi hồi phục, tư thế mô phỏng cuối là điểm bắt đầu để chuyển dần về Animator.",
+    "tradeoffs": "Lực cơ mạnh giúp giữ tư thế nhưng có thể che mất sức nặng của cú đánh. Lực yếu giúp thấy rõ va chạm nhưng hồi phục chậm hơn. Giới hạn khớp phải bao quát cả tư thế ngay lúc va chạm.",
+    "validation": "Áp dụng cùng một cú đánh ở nhiều thời điểm trong chu kỳ bước đi. Kiểm tra góc xoay ở frame vật lý đầu tiên, độ liên tục của chân không bị đánh và tư thế ở frame hồi phục đầu tiên.",
+    "lessons": "Các frame chuyển giao bộc lộ lỗi rõ nhất. Một cú ngã trông thuyết phục vẫn có thể mất tự nhiên nếu vai giật ở frame mô phỏng đầu tiên.",
+    "code": "Animated → Partial → Blending → Animated\n               ↓          ↑\n              Full ───────┘"
+  },
+  "believable-bots": {
+    "title": "Thiết kế bot giống người thật",
+    "summary": "Bot tìm có thể nhìn thấy người trốn trước thời điểm thích hợp để bắt. Bot trốn vẫn có thể dè chừng khi nguy hiểm đã qua.",
+    "problem": "Bot tìm quá chính xác có thể kết thúc vòng chơi chỉ sau vài giây. Bot trốn cũng dễ lộ vì rời chỗ nấp ngay khi điểm nguy hiểm thay đổi.",
+    "solution": "Tôi tách nhận thức của bot khỏi thời điểm hành động. Lượt bắt được phân bổ xuyên suốt trận. Bot trốn nán lại một lúc khi mức nguy hiểm giảm.",
+    "implementation": "Tính cách ảnh hưởng đến lựa chọn hành vi. Bot tìm thu thập thông tin từ hình ảnh và tiếng sơn, sau đó áp dụng quy tắc chọn thời điểm bắt. Việc tô lại màu tạo ra âm thanh để người khác lần theo.",
+    "tradeoffs": "Trì hoãn quá lâu khiến bot có vẻ chậm phản ứng. Bot vẫn cần tỏ ra đã thấy người chơi hoặc nghe tiếng động gần đó trong khi chờ thời điểm bắt phù hợp.",
+    "validation": "So sánh thời điểm bắt người đầu tiên và cuối cùng qua nhiều vòng. Quan sát bot trốn sau khi người tìm rời đi, sau đó tô lại màu gần đó và kiểm tra phản ứng với tiếng động."
+  },
+  "biome-transitions": {
+    "title": "Chuyển cảnh bầu trời giữa các vùng",
+    "summary": "Bầu trời thay đổi theo vị trí và thời điểm trong ngày. Hiệu ứng hậu kỳ cũng cần chuyển đổi đồng bộ.",
+    "problem": "Khi bước sang vùng mới, đường chân trời, độ phơi sáng và màu sắc có thể cùng thay đổi. Nếu chỉ đổi bầu trời, cảnh sẽ có hai kiểu ánh sáng lệch nhau rõ rệt.",
+    "solution": "Tôi dùng material skybox lúc chạy để trộn hai vùng và overlay volume để tăng dần ảnh hưởng của cấu hình hậu kỳ đích.",
+    "implementation": "Skybox lấy mẫu cubemap ngày và đêm của cả hai vùng. Mỗi cặp xác định bầu trời tại thời điểm hiện tại của vùng đó. Hệ thống trộn hai kết quả và điều chỉnh trọng số overlay theo tiến độ chuyển vùng. Giá trị lúc chạy được tách khỏi asset shader gốc.",
+    "tradeoffs": "Lấy mẫu nhiều cubemap tốn tài nguyên hơn hiển thị một bầu trời. Sự khác biệt về hình ảnh rõ nhất khi người chơi dừng ngay giữa ranh giới lúc hoàng hôn.",
+    "validation": "Băng qua cùng ranh giới theo cả hai hướng vào buổi trưa, hoàng hôn và ban đêm. Dừng giữa đường để kiểm tra đường chân trời và độ phơi sáng. Thoát Play Mode rồi xác nhận asset gốc vẫn giữ nguyên."
+  },
+  "camouflage-ai": {
+    "title": "Xây dựng AI nhận diện ngụy trang",
+    "summary": "Bot tìm so màu sơn trên cơ thể người trốn với bề mặt ngay phía sau rồi tăng dần độ chắc chắn theo thời gian.",
+    "problem": "Người trốn sơn xanh phải khó bị phát hiện trước tường xanh và dễ lộ khi bước sang chỗ khác. Phép kiểm tra đường nhìn đơn giản cho cùng kết quả trong cả hai tình huống.",
+    "diagnosis": "Khoảng cách RGB nhấn quá mạnh một số thay đổi độ sáng. Trong phòng tối, xanh đậm và đen trông gần như nhau nhưng bot vẫn phân biệt rõ.",
+    "solution": "Tôi thêm cảm biến ngụy trang cho bot tìm. Cảm biến loại mục tiêu ngoài góc nhìn, lấy mẫu tại các điểm cơ thể nhìn thấy được và so từng điểm với nền theo góc nhìn của bot.",
+    "implementation": "Cảm biến chạy theo tần số cố định, luân phiên các điểm lấy mẫu qua từng lượt. Bộ đánh giá riêng so màu theo HSV với trọng số độ sáng thấp hơn. Bằng chứng được tích lũy dần để một khuỷu tay lộ ra chưa đủ quyết định cuộc đuổi bắt.",
+    "tradeoffs": "Ít mẫu giúp giảm số raycast nhưng kéo dài thời gian phát hiện vùng nhỏ bị lộ. Ngưỡng tin cậy quyết định độ lệch màu phải kéo dài bao lâu. Thời điểm bắt người được xử lý riêng.",
+    "validation": "Giữ nguyên tư thế và khoảng cách, chỉ đổi màu tường rồi để lộ một chi. Đưa cùng danh sách mẫu vào bộ đánh giá trong Edit Mode và so sánh đường cong tin cậy. Đếm riêng số tia khi tăng số bot tìm.",
+    "lessons": "Tách phép tính màu khỏi raycast giúp tôi tái hiện một lần phát hiện đáng ngờ mà không cần chơi lại cả trận.",
+    "code": "Góc nhìn → Điểm cơ thể nhìn thấy được → Mẫu nền → Độ lệch HSV → Độ tin cậy theo thời gian → Tìm kiếm hoặc truy đuổi"
+  },
+  "gpu-body-painting": {
+    "title": "Tô màu bằng GPU trên nhân vật chuyển động",
+    "summary": "Một cú vuốt nhanh cần tạo ra nét vẽ liền mạch ngay cả khi nhân vật di chuyển giữa các frame.",
+    "problem": "Người trốn lấy màu tường rồi tô lên cơ thể đang chuyển động. Hai lỗi dễ nhận thấy là màu bám sai chỗ khi gập tay và nét vuốt nhanh biến thành chuỗi chấm rời.",
+    "diagnosis": "Tia chiếu vào mesh ở tư thế nghỉ có thể trượt khỏi khuỷu tay đang hiển thị. Ngay cả khi trúng đích, việc đặt đúng một dấu cọ mỗi sự kiện input vẫn tạo khoảng trống.",
+    "solution": "Tôi tách bước chọn điểm khỏi bước tô màu. Bản chụp collider cung cấp UV tại điểm tiếp xúc. GPU đóng dấu cọ lên Render Texture riêng của nhân vật.",
+    "implementation": "Để chọn điểm trên cơ thể, tôi bake tư thế hiện tại của skinned mesh thành mesh cho raycast. Với môi trường, công cụ dùng GetPixelBilinear lấy màu trên texture gốc tại UV trúng tia. Cả hai thao tác đều không cần chụp màn hình.\n\nCọ đi theo đường nối các mẫu input, đặt dấu cách đều, xếp chúng vào mảng uniform rồi gửi toàn bộ nét vẽ trong một draw call mỗi frame.",
+    "tradeoffs": "Mỗi nhân vật cần bộ nhớ texture, còn bake tư thế vẫn tốn CPU. Gộp dấu cọ giúp tối ưu lượt vẽ. Chi phí tìm đúng UV cần được đo riêng bằng Profiler.",
+    "validation": "Vuốt chéo thật nhanh ở hai mức fps. Kiểm tra khoảng trống trên nét, sau đó gập chi đã tô xem màu có bám đúng vùng da không. Đo riêng lượt vẽ và bước bake mesh.",
+    "lessons": "Khoảng cách dọc nét vẽ là thước đo phù hợp để đặt dấu cọ. Nếu đếm frame, chất lượng nét sẽ phụ thuộc thiết bị.",
+    "code": "Con trỏ → Mesh theo tư thế → UV tiếp xúc → Dấu cọ cách đều → Lượt vẽ trên GPU → Texture màu cơ thể"
+  },
+  "injury-driven-ai": {
+    "title": "Chấn thương thay đổi hành vi NPC ra sao",
+    "summary": "Chấn thương chân thay đổi cách NPC di chuyển. Mất máu có thể khiến một lời kêu cứu trở thành cuộc giải cứu.",
+    "problem": "NPC vẫn chạy bình thường sau khi bị thương ở chân sẽ làm mất cảm giác va chạm. Một chỉ số máu duy nhất cũng khó phân biệt khó khăn vận động cục bộ với mất ý thức.",
+    "solution": "Tôi theo dõi chấn thương từng bộ phận cùng các dấu hiệu sinh tồn toàn thân. AI dùng thông tin đó để chọn cách di chuyển và phản ứng với người xung quanh.",
+    "implementation": "Tình trạng từng chi quyết định NPC đi khập khiễng hay bò, còn NavMeshAgent cung cấp đường đi. Vết thương hở mất máu với tốc độ giảm dần. NPC tỉnh táo có thể kêu cứu, còn người mất khả năng vận động được nhân viên y tế đưa đi bằng cáng.",
+    "tradeoffs": "Càng nhiều tổ hợp chấn thương càng cần thứ tự ưu tiên nhất quán. Nhân vật bất tỉnh giữa đường phải ngừng đi ngay cả khi điểm đến vẫn hợp lệ.",
+    "validation": "So sánh khi bị thương một chân, cả hai chân và khi bất tỉnh lúc đang di chuyển. Quan sát thay đổi dáng đi và kiểm tra nhân vật nào điều khiển chuyển động khi đưa nạn nhân lên cáng."
+  },
+  "keyboard-gpu-instancing": {
+    "title": "Render hàng nghìn phím tương tác",
+    "summary": "Graphics.RenderMeshInstanced vẽ sàn bàn phím theo từng batch. Lưới không gian tìm số ít phím cần phản ứng dưới chân nhân vật.",
+    "problem": "Hàng nghìn phím tạo thành lối đi trong tháp. Mỗi phím có chữ, màu và độ phát sáng riêng, phải lún dưới bước chân rồi bật lại. Một số đoạn nằm trên dốc.",
+    "constraints": "Người chơi có thể đi qua ranh giới lưới, nhiều người có thể đứng cùng chỗ và phím trên dốc phải lún vào mặt sàn.",
+    "diagnosis": "Instancing giảm số lần gửi cùng một mesh. Nếu quét toàn bộ để tìm phím gần, CPU vẫn tốn công cho những phím ở tận đầu kia. Ngay cả khi bỏ bước quét, các batch nhìn thấy được vẫn cần dữ liệu instance.",
+    "solution": "Tôi tách nhóm phím cần vẽ khỏi nhóm cần chuyển động. Các lưới trong tầm nhìn dùng chung mesh và material. Hệ thống tra cứu cục bộ tìm phím gần và giữ từng phím đang chuyển động trong danh sách hoạt động đến khi nó đứng yên.",
+    "implementation": "Khi khởi tạo, mỗi lưới lưu vị trí gốc, ma trận instance và bảng tra từ ô sang phím. Ô trống nhận giá trị đánh dấu. Để phát hiện bước chân, hệ thống chuyển vị trí người chơi sang không gian lưới, kể cả phép xoay ngược theo độ dốc. Chỉ cần kiểm tra khoảng cách ở các ô gần. Một tập hợp ngăn hai người cùng kích hoạt một phím hai lần trong một frame.\n\nPhím di chuyển theo pháp tuyến bề mặt. Khi phím ổn định, hệ thống khôi phục ma trận gốc và xóa chỉ số khỏi danh sách hoạt động. Chữ, màu và giá trị emission đi qua các mảng MaterialPropertyBlock tái sử dụng, khớp với dải ma trận của từng lần gọi Graphics.RenderMeshInstanced.\n\nMỗi lần gửi tối đa 1.023 phím. Một lưới 3.000 phím cần ba lần gọi API, lần lượt với 1.023, 1.023 và 954 instance. Đây là số lần gửi dữ liệu. Số draw call thực tế trên GPU còn tùy các render pass và phần cứng.",
+    "tradeoffs": "Lưới lớn cần ít lần gửi hơn nhưng giữ nhiều phím trong cùng nhóm hiển thị. Lưới nhỏ giúp culling theo khoảng cách và frustum chính xác hơn. Nếu còn phím chuyển động, lưới vẫn hoạt động đủ lâu để phím bật lại dù camera đã quay đi.",
+    "validation": "Đi qua ranh giới batch và kiểm tra chữ cùng màu nhấn có còn đúng phím. Cho hai nhân vật bước lên cùng một phím rồi quay camera đi khi phím đang bật lại. So sánh cùng đường camera với nhiều kích thước lưới, đo riêng thời gian render thread, số lượt vẽ GPU và số phím chuyển động.",
+    "lessons": "Cần theo dõi ba con số. Số phím trong tầm nhìn quyết định khối lượng render, số ô lân cận quyết định số phép kiểm tra tiếp xúc và số phím chuyển động quyết định chi phí animation.",
+    "code": "Vị trí người chơi → Ô lân cận → Phím gần → Độ dịch chuyển\nMa trận lưới + màu + chữ + emission → RenderMeshInstanced"
+  },
+  "lacel-bots": {
+    "title": "Xây dựng Lacel.Bots",
+    "summary": "Bot đi tìm cần thêm giác quan để nhận diện ngụy trang. Phần còn lại của framework vẫn có thể ra quyết định theo cách cũ.",
+    "problem": "Nếu đưa khả năng thấy màu sơn, tiếng động và tính cách vào cùng bộ quy tắc chuyển trạng thái viết cứng, mỗi giác quan mới sẽ phụ thuộc vào vòng lặp quyết định.",
+    "solution": "Tôi tách quan sát, thông tin dùng chung và quyết định. BotBrain tự tìm component triển khai IBotSensor. Mỗi hành vi đọc blackboard và tự chấm mức độ phù hợp.",
+    "implementation": "CamouflageDetector kết nối qua interface cảm biến. Một bộ đánh giá thuần biến mẫu thành bằng chứng. Các hành vi cấu hình qua SerializeReference cạnh tranh để được chọn tiếp theo. Tick service chung lập lịch xử lý AI và event bus truyền thay đổi như tiếng sơn.",
+    "tradeoffs": "Cơ chế chấm điểm giúp thêm hành vi dễ dàng nhưng hai điểm gần nhau có thể khiến bot đổi hành vi liên tục. Việc nán lại chỗ nấp sau khi nguy hiểm qua đi giúp quyết định của bot trông tự nhiên hơn.",
+    "validation": "Phát lại cùng tập quan sát với nhiều giá trị tính cách. Kiểm tra hành vi được chọn trước và sau một tiếng động, rồi tắt cảm biến ngụy trang để xác nhận các hành vi còn lại vẫn chạy.",
+    "lessons": "Tách nhận thức khỏi hành động giúp kiểm tra độc lập việc bot nhìn thấy người chơi và việc bot quyết định truy đuổi.",
+    "code": "Cảm biến → Blackboard → Điểm hành vi theo tính cách → Hành động"
+  },
+  "mimic-party-release": {
+    "title": "Từ thử nghiệm micro đến Google Play trong một tuần",
+    "summary": "Từ thử nghiệm ghi âm, Mix Voice trở thành game tiệc tùng có thể chơi được sau khoảng một tuần.",
+    "problem": "Tương tác chính phụ thuộc vào micro điện thoại. Nếu yêu cầu cấp quyền bị treo hoặc bản thu không kết thúc, mọi vòng sau đều có thể bị chặn.",
+    "solution": "Tôi thiết kế một chuỗi thao tác dễ hiểu cho mỗi vòng. Nghe mẫu, thu bản bắt chước, nghe lại trên sân khấu rồi xem điểm.",
+    "implementation": "Hệ thống thu âm xử lý quyền khi chạy, thời gian chờ và dừng sớm. Bot thi các lượt còn lại và khán giả phản ứng theo kết quả. Công cụ tạo gói từ thư mục giúp thêm vòng mà không phải gắn từng clip thủ công. Bản phát hành cũng có hướng dẫn, analytics, quản lý sự đồng ý và cấu hình vị trí quảng cáo.",
+    "tradeoffs": "Mô phỏng ghép trận và dùng bot giúp nhóm tập trung vào micro và sân khấu. Vì vậy các phần thi của đối thủ và điểm số cần đủ đa dạng.",
+    "validation": "Thử cài mới với ba tình huống cấp quyền micro ngay, từ chối và phản hồi muộn. Dừng sớm một bản thu rồi thu đủ thời lượng ở lượt khác. Kiểm tra phát lại, hiển thị điểm, trở về từ quảng cáo và chuyển sang vòng kế tiếp."
+  },
+  "mobile-ads-game-state": {
+    "title": "Giữ trạng thái trận đấu khi phát quảng cáo",
+    "summary": "Quảng cáo đổi vai và quảng cáo giữa chương trình đều ngắt nhịp chơi. Mỗi loại cần một điểm tiếp tục rõ ràng.",
+    "problem": "Trong Mix Voice, quảng cáo có thể làm lệch thời điểm tạm dừng các hiệu ứng sân khấu. Trong Paint Hunt and Hide, quảng cáo nhận thưởng cho phép đổi phe trước khi tải trận.",
+    "solution": "Tôi gắn từng vị trí quảng cáo với một thời điểm cụ thể trong luồng chơi. Mix Voice khôi phục thời gian game sau quảng cáo. Game trốn tìm chốt vai trước khi vào trận.",
+    "implementation": "Mix Voice quản lý sự đồng ý của người dùng, tích hợp ad mediation và cho phép cấu hình vị trí quảng cáo từ xa. Cà chua lăn và vết bắn trên màn hình chạy theo scaled time nên cần khôi phục thời gian trước màn diễn kế tiếp. Trong Paint Hunt and Hide, vai đã chọn được chuyển sang scene mới để xác định HUD và các vật thể hiển thị.",
+    "tradeoffs": "Mỗi quảng cáo tạo thêm một nhánh tạm rời rồi quay lại luồng chơi. Xem hết, đóng sớm và không có quảng cáo đều cần kết quả rõ ràng cho người chơi.",
+    "validation": "Dùng quảng cáo thử nghiệm để kiểm tra xem hết, đóng sớm và tải thất bại. Xác nhận hiệu ứng sân khấu tiếp tục, phần thưởng chỉ được trao tối đa một lần và vòng hoặc scene sau bắt đầu đúng trạng thái."
+  },
+  "movement-framework": {
+    "title": "Dùng chung hệ thống di chuyển cho xe đạp, giày trượt và leo thang",
+    "summary": "Cùng một input có thể điều khiển xe đạp, người trượt patin hoặc nhân vật trên thang. Mỗi chế độ có quy tắc di chuyển riêng.",
+    "problem": "Giày trượt cần nhảy cao và cho phép sai số khi bấm nhảy. Xe đạp cần tăng tốc và nghiêng khi rẽ. Nhân vật leo tháp có thể chuyển thẳng từ thang sang jetpack. Gom tất cả vào bộ xử lý input sẽ khiến mã khó tái sử dụng.",
+    "solution": "Tôi tách ý định di chuyển khỏi motor thực hiện chuyển động. Trạng thái hiện tại của nhân vật chọn motor và bộ điều khiển nhảy thích hợp.",
+    "implementation": "PlayerMovement tạo MotorContext gồm input, hướng theo camera, các giá trị tốc độ và vận tốc của CharacterController. IMotor nhận dữ liệu này. Game leo tháp có các trạng thái di chuyển tùy chỉnh được, còn xe đạp và giày trượt có chuỗi trạng thái riêng.",
+    "tradeoffs": "Mỗi chế độ mới cần quy tắc chuyển giao rõ ràng. Một lệnh nhảy lưu ngay trước khi đổi chế độ có ích ở mép dốc nhưng có thể gây bất ngờ lúc leo thang. Trạng thái nhận hành động nên quyết định cách xử lý lệnh đó.",
+    "validation": "Kiểm tra chuyển đổi giữa đứng yên, di chuyển và nhảy trên cả hai phương tiện. Thử nhảy ngay trước khi rời dốc, sau đó chuyển giữa thang và jetpack trong tháp. Kiểm tra tính nhất quán của camera và ánh xạ input."
+  },
+  "obby-jump-planning": {
+    "title": "Dạy AI vượt chướng ngại vật",
+    "summary": "Một lộ trình qua tháp chỉ hữu ích khi bot có đủ tốc độ, bật nhảy đúng mép và tiếp đất an toàn.",
+    "problem": "Bot có thể chọn bệ tưởng như tới được, nhảy hụt rồi lập tức thử lại y hệt. Nhiều bot còn dồn về một điểm bật nhảy.",
+    "solution": "Tôi dùng NavMesh để lập kế hoạch và quy tắc di chuyển của CharacterController giống người chơi để thực hiện. Bộ lập kế hoạch nhảy xử lý các khe và độ chênh cao giữa các vùng đi được.",
+    "implementation": "Thuật toán xét quãng chạy đà và thời gian bay lên, phân bố điểm bật nhảy dọc mép và tạm loại những mặt tiếp đất liên tục thất bại. Khi bot chạm bẫy, bảng tra collider đã lưu cho biết bẫy nào vừa kích hoạt để bot khác chờ bẫy tắt.",
+    "tradeoffs": "Tạm loại một bệ giúp bot thử đường khác. Loại vĩnh viễn có thể khiến một lần lấy đà sai làm mất hẳn đường đến bệ. Cảnh báo chung giúp cả nhóm sống sót, còn điểm bật nhảy riêng giữ khoảng cách giữa các bot.",
+    "validation": "Thử đường lấy đà ngắn, dài và cú nhảy xuống vùng thấp. Quan sát nơi cả nhóm bật nhảy. Cố tình cho bot tiếp đất hụt rồi kiểm tra khả năng thử lại sau đó. Kích hoạt bẫy và xác nhận nhóm phía sau đi tiếp khi bẫy tắt.",
+    "lessons": "Một lần nhảy hụt cung cấp thông tin hữu ích cho việc tìm đường. Chỉ lưu thông tin này tạm thời giúp bot thích ứng khi thời điểm thay đổi."
+  },
+  "outfit-gates": {
+    "title": "Phối trang phục qua từng cánh cổng",
+    "summary": "Người chơi và đối thủ AI dùng chung cổng phụ kiện nhưng mỗi bên tự chọn trang phục của mình.",
+    "problem": "Giày, cánh, vật cầm tay và áo thay đổi nhân vật theo những cách khác nhau. Bot đi qua cổng không được ghi đè trang phục hay lịch sử mở khóa của người chơi.",
+    "solution": "Tôi tách việc chọn vật phẩm ở cổng khỏi cách cập nhật từng vị trí trên nhân vật. Cấu hình tự sinh mô tả vật phẩm, còn bộ xử lý từng vị trí chịu trách nhiệm mặc hoặc gắn nó.",
+    "implementation": "Công cụ chọn phụ kiện và tạo cấu hình chuẩn bị danh mục vật phẩm. Mỗi cổng xác định vật phẩm và yêu cầu xem quảng cáo. Service phụ kiện theo dõi lượt chơi của người dùng. Bot chọn đồ riêng và giữ nguyên dữ liệu người chơi.",
+    "tradeoffs": "Vật phẩm mới có thể dùng lại bộ xử lý nếu tuân theo quy tắc gắn sẵn có. Vật phẩm thay đổi cách mặc cần bộ xử lý và các bước kiểm tra riêng.",
+    "validation": "Cho bot và người chơi đi qua hai cổng khác nhau cho cùng vị trí trang phục. Chỉ đổi giày người chơi rồi kiểm tra các vị trí còn lại, ngoại hình bot và dữ liệu mở khóa."
+  },
+  "predictive-asset-loading": {
+    "title": "Tải trước asset với Addressables",
+    "summary": "Ngay từ cú đập đầu tiên vào quả trứng, game đã có thể bắt đầu tải quái vật sắp nở.",
+    "problem": "Nếu đợi đến lúc quái vật xuất hiện mới tải, thao tác tải sẽ tranh tài nguyên với animation ra mắt. Giữ sẵn tất cả quái vật trong bộ nhớ lại lãng phí tài nguyên cho những loài người chơi có thể không gặp.",
+    "solution": "Tôi bắt đầu yêu cầu tải ngay từ những cú đập đầu tiên. Trứng đang ấp cũng có thể yêu cầu tải trước quái vật để cache kịp chuẩn bị trước khi nở.",
+    "implementation": "Bước đồng bộ trong Editor đọc cấu hình trứng và gán từng quái vật một bundle Addressables riêng. Các dependency dùng chung nằm trong một bundle chung. Khi chạy, MonsterPrefabCache tải song song và giải phóng các mục mà scene kế tiếp không cần.",
+    "tradeoffs": "Có những quả trứng bị bỏ dở sau một cú đập. Yêu cầu sớm có thể tải cả quái vật không bao giờ xuất hiện. Cần đo tỷ lệ prefab sẵn sàng khi trứng nở cùng chi phí bộ nhớ của các lượt tải thừa.",
+    "validation": "Ghi thời điểm đập lần đầu, tải xong và xuất hiện trên cùng một trục thời gian. So sánh trứng nở chậm với trứng vỡ ngay. Rời scene sau khi đập vài loại trứng rồi kiểm tra prefab nào còn trong bộ nhớ.",
+    "lessons": "Một sự kiện gameplay là tín hiệu tốt để tải trước nếu nó xác định được chính xác asset người chơi có khả năng nhìn thấy tiếp theo.",
+    "code": "Cú đập đầu → Trứng vỡ → Quái vật xuất hiện\n     └─ Yêu cầu prefab → Sẵn sàng ─┘"
+  },
+  "ragdoll-budgets": {
+    "title": "Tăng số lượng active ragdoll trên di động",
+    "summary": "Cú va chạm cần gây phản ứng ngay lập tức. NPC ở gần có thể mất một lúc mới nhận ra chuyện vừa xảy ra.",
+    "problem": "Trong sandbox đông nhân vật, nhiều phản ứng vật lý và xã hội có thể cùng xuất hiện. Áp dụng cùng một độ trễ cho mọi phản ứng khiến cú đánh có vẻ rời rạc với chuyển động của vũ khí.",
+    "solution": "Tôi tách phản ứng vật lý tức thời khỏi những tác vụ do RagdollManager trung tâm phân bổ qua nhiều frame.",
+    "implementation": "Va chạm tác động ngay đến cơ thể trúng đòn. Bộ quản lý giới hạn lượng cập nhật NPC để các phản ứng như gọi cứu trợ có thể trễ một chút. Đồ vật thường xuyên được tạo nằm trong pool có giới hạn và hết hạn sau thời gian định sẵn.",
+    "tradeoffs": "Chia quyết định qua nhiều frame giúp giảm tải AI đột biến. Chi phí mô phỏng nhiều cơ thể tiếp xúc nhau vẫn còn. Giới hạn pool cũng quyết định lượng mảnh vỡ còn hiển thị.",
+    "validation": "Lặp lại cuộc chạm trán đông NPC với cùng vũ khí. Đo độ trễ từ va chạm tới chuyển động, thời gian NPC gần đó phản ứng, số vật thể vật lý đang hoạt động và chi phí mỗi bước mô phỏng. Tiếp tục tạo đồ vật đến khi pool đầy."
+  },
+  "ragdoll-joint-limits": {
+    "title": "Tính giới hạn khớp từ 15 clip animation",
+    "summary": "Công cụ trong Editor dùng các tư thế thực tế của NPC để xác định giới hạn khớp khi mô phỏng vật lý.",
+    "problem": "Một số chi giật hoặc xoay khi chuyển sang vật lý giữa animation. Khớp chỉ cấu hình theo tư thế nghỉ có thể bắt đầu mô phỏng ở ngoài phạm vi cho phép.",
+    "solution": "Tôi dùng toàn bộ tập animation khi tạo prefab ragdoll từ FBX của nhân vật.",
+    "implementation": "Công cụ tính biên độ chuyển động khớp qua 15 clip animation, cộng biên dự phòng rồi ghi giới hạn ConfigurableJoint. Các trục không cần chuyển động được khóa hẳn để tránh dao động ở góc rất nhỏ.",
+    "tradeoffs": "Biên rộng chấp nhận nhiều tư thế hơn nhưng có thể làm khớp chuyển động quá mức khi va chạm. Cần tính lại giới hạn khi nhân vật có thêm animation với biên độ lớn hơn.",
+    "validation": "Chuyển sang mô phỏng gần tư thế cực hạn của mỗi clip. So sánh góc xoay cuối của animation với góc đầu khi mô phỏng và tìm chuyển động hiệu chỉnh đột ngột trước khi tác dụng ngoại lực."
+  },
+  "remote-game-balance": {
+    "title": "Cân chỉnh boss và vai người chơi từ xa",
+    "summary": "Trận đấu boss và trận trốn tìm cần những loại cấu hình từ xa khác nhau.",
+    "problem": "Các thông số boss đấu trường có thể thay đổi độc lập với hành vi. Trong Paint Hunt and Hide, điều cần cân bằng là tần suất người chơi được giao mỗi vai.",
+    "solution": "Tôi cho phép cấu hình thông số trận đấu và lựa chọn vai từ xa. Cơ chế của từng trận vẫn được xử lý trong game.",
+    "implementation": "Đấu trường đọc thông số từ JSON trên máy chủ. Game trốn tìm chọn vai trước khi đổi scene. Vai đã chọn được chuyển vào trận để giai đoạn chuẩn bị, vật thể hiển thị và HUD đều nhất quán.",
+    "tradeoffs": "Thông số từ xa có thể thay đổi tần suất hoặc độ khó của cơ chế đã có. Đòn đánh hay vai mới vẫn cần hành vi tương ứng trên client. Một trận riêng lẻ cũng chưa đủ để đánh giá xác suất.",
+    "validation": "So sánh hai cấu hình boss đã biết trong cùng điều kiện. Với việc phân vai, đếm kết quả qua nhiều trận mới và xác nhận HUD luôn khớp với trạng thái nhân vật sau khi tải."
+  },
+  "rider-ik": {
+    "title": "Giữ tay và chân đúng vị trí khi đạp xe",
+    "summary": "Bàn đạp quay và ghi đông nghiêng. Two-Bone IK giúp chân và tay người lái luôn bám đúng vị trí.",
+    "problem": "Animation đạp xe cố định dễ lệch nhịp với bàn đạp do xe điều khiển. Khi nhân vật tăng tốc, góc nhìn ngang cho thấy rõ nhất sự lệch pha này.",
+    "solution": "Tôi gắn mục tiêu IK cho chân vào bàn đạp và cho tay vào ghi đông. Ràng buộc Two-Bone IK tính tư thế các chi theo những điểm tiếp xúc đó.",
+    "implementation": "Trục quay mô phỏng di chuyển mục tiêu bàn đạp, còn xe nghiêng khi rẽ. Khi ngồi trên xe, nhân vật bám theo mục tiêu. Khi xuống xe, ảnh hưởng của ràng buộc giảm dần để trở về animation gốc.",
+    "tradeoffs": "Trọng số IK cao giữ tiếp xúc chắc nhưng dễ làm lộ mục tiêu ngoài tầm với và góc khớp gượng gạo. Nhả dần ràng buộc giúp tay rời ghi đông mượt mà.",
+    "validation": "Theo dõi một bàn chân qua cả vòng quay ở nhiều tốc độ. Kiểm tra hai cổ tay khi rẽ rồi xuống xe ở nhiều vị trí bàn đạp để đánh giá quá trình chuyển tư thế."
+  },
+  "sandbox-map-reset": {
+    "title": "Đặt lại sandbox ngay trong scene",
+    "summary": "Xe, bẫy, đồ vật và NPC cần trở về trạng thái ban đầu cùng lúc để các tham chiếu vẫn trỏ đúng đối tượng.",
+    "problem": "Nếu chỉ đặt lại Transform, khớp đã gãy, NPC bị thương và tham chiếu tới đối tượng đã bị thay thế vẫn còn đó.",
+    "solution": "Khi tải scene, tôi lưu một bản sao bất hoạt của các đối tượng có thể đặt lại. Khi cần, hệ thống thay cả nhóm ngay trong scene hiện tại.",
+    "implementation": "MapResetter quản lý NPC, xe, bẫy và đồ vật như một tập hợp. Nhân bản cả nhóm giúp giữ liên kết nội bộ, chẳng hạn tham chiếu từ bẫy tới bộ phận chuyển động của chính nó.",
+    "tradeoffs": "Bản sao bất hoạt chiếm bộ nhớ suốt phiên chơi. Thay cả nhóm vẫn có thể làm khối lượng xử lý tăng vọt. Cần đặc biệt chú ý những hệ thống bên ngoài nhóm có lưu tham chiếu tới scene.",
+    "validation": "Làm một NPC bị thương, di chuyển một xe và kích hoạt bẫy trước khi đặt lại. Lặp lại chuỗi này và kiểm tra tham chiếu, số lượng đối tượng và bộ nhớ sau mỗi lần. Đo riêng thời gian của frame đặt lại so với gameplay thông thường."
+  },
+  "seasonal-towers": {
+    "title": "Phát hành tháp Halloween và Giáng sinh",
+    "summary": "Các màn theo mùa thay đổi đường đi, bầu không khí và cảnh kết thúc trên nền các hệ thống quen thuộc với người chơi.",
+    "problem": "Tháp mới thay đổi nơi bot bật nhảy, điểm hồi sinh và các cổng người chơi đi qua. Cảnh kết thúc Giáng sinh còn cần tiếp quản camera đúng lúc.",
+    "solution": "Tôi giữ các service dùng chung cho leo tháp, trang phục và tiến trình, rồi thiết kế lộ trình và cách trình bày theo mùa dựa trên chúng.",
+    "implementation": "Tháp Halloween và Giáng sinh được bổ sung qua các bản cập nhật. Tháp Giáng sinh có tuyết, xe trượt tuyết bay ngang và cảnh nhảy mừng với camera di chuyển. Công cụ đặt cổng và tiện ích chỉnh node điều hướng hỗ trợ bố cục mới. Các checkpoint vẫn đánh dấu tiến trình mỗi lượt.",
+    "tradeoffs": "Dùng lại hệ thống di chuyển và tiến trình giúp cách điều khiển quen thuộc, nhưng mỗi đường đi vẫn cần được kiểm thử riêng. Thay đổi nhỏ về hình dáng bệ cũng có thể khiến bot không còn đủ đà để nhảy.",
+    "validation": "Bắt đầu lượt mới và thử tiếp tục từ checkpoint tại mỗi tháp. Theo dõi bot trên đường đi theo mùa, thay đồ gần đích và quan sát camera chuyển sang cảnh kết thúc rồi quay về nhân vật."
+  },
+  "shader-warmup": {
+    "title": "Biên dịch shader trước khi chơi",
+    "summary": "Hiện tượng khựng hình khi dùng shader lần đầu đặc biệt dễ thấy lúc vật thể xuất hiện. Màn hình tải là thời điểm thích hợp để làm việc này.",
+    "problem": "Hiệu ứng xuất hiện lần đầu có thể làm gián đoạn một frame vốn đang mượt. Phát lại ngay cùng hiệu ứng có thể khiến lỗi khó nhận ra.",
+    "diagnosis": "Sự khác biệt giữa lần đầu và lần thứ hai cho thấy cần đo riêng chi phí biên dịch khi dùng lần đầu với chi phí vẽ hiệu ứng ở mỗi frame.",
+    "solution": "Tôi thu thập các variant cần cho scene gameplay và chia quá trình warmup ra nhiều frame lúc tải. Với Vulkan và Metal, dữ liệu ghi trên thiết bị còn bao gồm các pipeline state được dùng trong scene.",
+    "implementation": "ShaderVariantCollection mô tả các shader variant. GraphicsStateCollection ghi trên thiết bị bổ sung trạng thái đồ họa cho từng backend tương ứng. Quy trình tải xử lý theo nhóm nhỏ để UI có thể cập nhật xen kẽ.",
+    "tradeoffs": "Biên dịch nhiều hơn lúc tải làm tăng khối lượng công việc khi khởi động. Dữ liệu ghi cũng chỉ bao quát các tình huống đã chạy thử nên có thể bỏ sót material hiếm hoặc hiệu ứng mới.",
+    "validation": "So sánh các lần khởi động nguội trên cùng thiết bị và API đồ họa. Ghi riêng thời gian tải và frame hiệu ứng xuất hiện lần đầu. Chạy lại cùng lộ trình để phân biệt chi phí lần đầu với tải GPU kéo dài.",
+    "lessons": "Khi thu dữ liệu warmup, cần ghi cả cảnh xuất hiện và chuyển tiếp ít gặp bên cạnh góc camera ở điểm xuất phát."
+  },
+  "tower-culling": {
+    "title": "Giới hạn số lần kiểm tra hiển thị trên tháp lớn",
+    "summary": "Tháp theo mùa có thêm nhiều bệ trưng bày. Hàng đợi luân phiên giúp dự đoán số lần kiểm tra khoảng cách ở mỗi tick.",
+    "problem": "Đa số bệ nằm cách người chơi vài tầng. Nếu kiểm tra tất cả mỗi frame, việc leo ở tầng hiện tại vẫn phải trả chi phí xử lý nội dung ở xa.",
+    "solution": "Tôi đưa các bệ vào bộ quản lý culling chung. Mỗi tick kiểm tra một số lượng cố định rồi lần sau tiếp tục từ vị trí đã dừng.",
+    "implementation": "Mỗi bệ đăng ký một lần. Bộ quản lý duyệt danh sách theo thứ tự round-robin và bật tắt hiển thị theo khoảng cách. Sàn đóng vai trò occluder giữa các tầng. Mesh dùng chung và collider gộp giúp giảm các chi phí khác.",
+    "tradeoffs": "Danh sách dài làm tăng độ trễ trước lần kiểm tra tiếp theo của mỗi bệ. Ví dụ với 200 bệ và 20 lần kiểm tra mỗi tick, một vòng mất 10 tick. Độ trễ đặc biệt dễ thấy khi dịch chuyển nhanh.",
+    "validation": "Đếm số lần kiểm tra trong mỗi tick khi tăng số bệ. Dịch chuyển giữa hai tầng cách xa nhau và đo thời gian để các bệ gần đó xuất hiện. Đo riêng tổng thời gian mỗi frame và chi phí của bộ quản lý."
+  },
+  "unity-editor-tools": {
+    "title": "Tự động hóa công việc lặp lại trong Unity Editor",
+    "summary": "Gói âm thanh, danh mục quái vật và rig cần những công cụ khác nhau. Điểm chung là phải xác định phần nào vẫn cần designer quyết định.",
+    "problem": "Gắn từng asset thủ công vừa lặp lại vừa dễ thiếu tham chiếu. Một số tác vụ có quy ước đặt tên cố định, trong khi việc cân bằng các quái vật cần đánh giá của con người.",
+    "solution": "Tôi tự động hóa những quan hệ có thể dự đoán và giữ các lựa chọn sáng tạo trong tầm kiểm soát của designer. Công cụ có thể tạo gói âm thanh từ thư mục. Với cân bằng game, designer cần so sánh giá trị trước khi lưu.",
+    "implementation": "Trong Mimic Party, mỗi gói có một thư mục và mỗi âm thanh có thư mục con chứa bản gốc cùng bản thu của bot. Trong game trứng, bảng cấu hình nhóm quái vật theo độ hiếm và chỉ lưu khi được yêu cầu. Trong game leo tháp, công cụ chọn và căn chỉnh giúp đặt cổng. Công cụ tạo ragdoll kết nối các khớp và tham chiếu prefab liên quan.",
+    "tradeoffs": "Công cụ tự sinh phụ thuộc vào quy ước cấu trúc thư mục và rig. Editor chuyên dụng tốn công bảo trì hơn nhưng hữu ích khi cần đối chiếu nhiều bản ghi trước khi quyết định thay đổi.",
+    "validation": "Chạy hai lần với cùng dữ liệu và tìm mục trùng trong kết quả. Xóa một clip nguồn, di chuyển một phụ kiện và sửa một thông số quái vật. Đối chiếu các asset thay đổi với phạm vi dự kiến."
+  },
+  "voice-imitation-scoring": {
+    "title": "Chấm điểm bắt chước giọng nói không cần Machine Learning",
+    "summary": "Một tiếng cười ngắn và tiếng hét kéo dài có thể to ngang nhau. Nhịp điệu giúp hệ thống chấm điểm phân biệt hai âm thanh tốt hơn.",
+    "problem": "Người chơi bắt chước một âm thanh ngắn qua micro điện thoại. Điểm số cần phản ánh nhịp điệu và diễn biến âm lượng, kể cả khi âm thanh không có lời.",
+    "solution": "Tôi so sánh đường biến thiên âm lượng, thời điểm đạt đỉnh và tổng năng lượng. Đặc trưng âm mẫu được tính một lần cho mỗi âm thanh. Mỗi vòng chỉ cần phân tích bản thu của người chơi.",
+    "implementation": "Các cửa sổ RMS 10 ms mô tả năng lượng theo thời gian. Bộ phân tích làm mượt đường bao, tách các đỉnh riêng biệt và chuẩn hóa hình dạng về 256 điểm. Mỗi đỉnh được ghép với một đỉnh mẫu gần đó trong phạm vi sai số. Tỷ lệ thời lượng có âm thanh điều chỉnh điểm cuối.",
+    "tradeoffs": "Cách làm này phản ánh nhịp điệu và chỗ nhấn. Hai giọng rất khác cao độ hoặc âm sắc vẫn có thể được điểm gần nhau nếu biến thiên âm lượng giống nhau. Hệ số thời lượng giúp bản bắt chước bị rút ngắn không đạt điểm cao chỉ nhờ hình dạng sau chuẩn hóa.",
+    "validation": "So sánh bản gốc với một bản nhỏ tiếng hơn, một bản lệch một nhịp và một bản thu ngắn hơn. Xem ba điểm thành phần cùng hệ số thời lượng để xác định nguyên nhân thay đổi kết quả.",
+    "lessons": "Hiển thị từng thành phần giúp giải thích điểm thấp do hụt nhịp, âm lượng nhỏ hay dừng thu quá sớm.",
+    "code": "Độ tương đồng = 0,50 × độ khớp đường bao\n              + 0,25 × độ khớp đỉnh\n              + 0,25 × tỷ lệ năng lượng\nĐiểm = 100 × độ tương đồng × tỷ lệ thời lượng"
+  },
+  "wheel-aliasing": {
+    "title": "Vì sao bánh xe trông như quay ngược?",
+    "summary": "Ở tốc độ cao, bánh xe lăn về phía trước có thể trông như đang quay ngược. Cách khắc phục nằm ở góc xoay hiển thị.",
+    "problem": "Xe đạp tăng tốc đúng nhưng khi xem ở 60 fps, bánh xe trông như đang chậm lại rồi quay ngược.",
+    "diagnosis": "Họa tiết lặp trên lốp khiến mắt có thể ghép một điểm ở frame này với nhiều điểm ở frame sau. Khi họa tiết dịch chuyển đủ xa, điểm khớp gần nhất có thể nằm hơi lùi so với vị trí trước đó.",
+    "solution": "Tôi giới hạn tốc độ góc khi vẽ lốp và giữ nguyên tốc độ của motor di chuyển.",
+    "implementation": "Góc quay hiển thị được tính từ tốc độ tuyến tính. Dưới ngưỡng giới hạn, bánh quay theo xe bình thường. Khi vượt ngưỡng, xe tiếp tục tăng tốc còn họa tiết chỉ tiến thêm một góc nhỏ hơn giữa hai frame.",
+    "tradeoffs": "Ở tốc độ cao, bánh có thể trông hơi trượt trên mặt đất. Người xem vẫn dễ nhận biết hướng chuyển động hơn khi bánh có vẻ quay ngược.",
+    "validation": "Ghi hình xe tăng tốc liên tục từ bên hông rồi xem từng frame quanh thời điểm đảo chiều. Lặp lại sau khi áp dụng giới hạn và so sánh quãng đường đi được trong cùng khoảng thời gian."
+  },
+  "wound-shading": {
+    "title": "Giữ vết thương bám theo da khi chuyển động",
+    "summary": "Dấu thương đặt trong không gian bind pose đi theo từng chi khi NPC chuyển từ animation sang vật lý.",
+    "problem": "Một dấu thương đúng vị trí lúc va chạm có thể trông như trượt trên cánh tay đang chuyển động. Tạo material riêng cho mỗi vết thương cũng làm tăng số instance material.",
+    "solution": "Tôi giữ vị trí vết thương trong không gian bind pose của nhân vật và truyền màu chấn thương cho renderer liên quan qua MaterialPropertyBlock.",
+    "implementation": "Shader da tính dấu thương theo tư thế tham chiếu. Bề mặt hiển thị có thể uốn cong theo ragdoll trong khi dấu thương vẫn nằm đúng chỗ trên cơ thể. Bộ phận lành giữ trạng thái renderer gốc và không có property block.",
+    "tradeoffs": "Ghi đè thuộc tính theo từng renderer giúp giữ material dùng chung nhưng có thể ảnh hưởng tới batching. Bỏ qua bộ phận lành giúp giới hạn chi phí ở những nơi thực sự cần thay đổi hình ảnh.",
+    "validation": "Đặt dấu thương gần khuỷu tay, gập tay rồi chuyển sang ragdoll. Quan sát cùng vị trí từ nhiều góc. So sánh số lượng material và batching giữa nhân vật lành lặn và nhân vật bị thương."
+  },
+  "x-ray-fractures": {
+    "title": "Làm rõ vị trí gãy xương trong cảnh quay chậm",
+    "summary": "Hiệu ứng X-ray trên da làm lộ bộ xương bên trong khi các vết nứt lan ra từ điểm va chạm.",
+    "problem": "Va chạm diễn ra nhanh và da thường che mất xương bị tác động. Hiệu ứng cần thu hút ánh nhìn vào một vùng nhỏ trên cơ thể đang chuyển động.",
+    "solution": "Tôi kết hợp bề mặt X-ray tạm thời, bộ xương hiện lên bên trong và vết nứt cục bộ với một khoảng quay chậm ngắn.",
+    "implementation": "Lớp da ngoài trông như phim X-quang. Bộ xương làm mốc cho vị trí gãy và vết nứt bắt đầu từ chính điểm đó. Slow motion điều chỉnh bước mô phỏng vật lý theo thời gian game, còn thời lượng hiệu ứng được tính bằng unscaled time.",
+    "tradeoffs": "Chuyển động chậm dễ làm lộ độ lệch giữa xương và da. Hiệu ứng cũng xuất hiện lâu hơn trên màn hình nên cần điều chỉnh kỹ lúc trở về tốc độ bình thường.",
+    "validation": "Tạo tình huống gãy xương tại nhiều khớp khi nhân vật di chuyển. Kiểm tra độ khớp của bộ xương, điểm bắt đầu vết nứt và quá trình trở về tốc độ bình thường. Lặp lại với nhiều mức time scale rồi so sánh thời lượng thực tế của hiệu ứng."
+  }
+}

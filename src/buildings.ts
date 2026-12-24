@@ -155,9 +155,11 @@ function clockTower({ b, g, color, spins }: Parts) {
   b.box([0, 2.2, 0], [3.3, 1.2, 3.1], upper);
   for (const x of [-1.65, -0.55, 0.55, 1.65]) b.box([x, 2.2, 1.56], [0.12, 1.22, 0.08], timber);
   for (const y of [1.62, 2.78]) b.box([0, y, 1.57], [3.36, 0.12, 0.1], timber);
+  // Short braces meet the corner posts without crossing the upper windows.
   for (const x of [-1.1, 1.1]) {
-    b.box([x, 2.2, 1.58], [0.07, 1.1, 0.04], timber, [0, 0, 0.75]);
-    b.box([x, 2.2, 1.58], [0.07, 1.1, 0.04], timber, [0, 0, -0.75]);
+    for (const side of [-1, 1]) {
+      b.box([x + side * 0.39, 2.61, 1.568], [0.07, 0.36, 0.046], timber, [0, 0, side * 0.78]);
+    }
   }
   for (const x of [-1.4, 0, 1.4]) b.box([x, 1.55, 1.5], [0.1, 0.1, 0.3], timber, [0.6, 0, 0]);
   coneRoof(b, [0, 2.78, 0], 2.72, 1.05, color, 4, 4, Math.PI / 4, false);

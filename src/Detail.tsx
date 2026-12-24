@@ -1,5 +1,6 @@
+import { useLocale } from "./locale";
 import { Link, useLocation } from "react-router-dom";
-import { cases, copy, domains, projects, studyProjects } from "./content";
+import { copy, studyProjects } from "./content";
 import { ExternalLinks, Media, Missing, routeFor } from "./shared";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
@@ -20,6 +21,7 @@ export default function Detail({
 }: {
   kind: "projects" | "case-studies";
 }) {
+  const { t, cases, domains, projects } = useLocale();
   const { slug } = useParams();
   const location = useLocation();
   const isProject = kind === "projects";
@@ -29,7 +31,7 @@ export default function Detail({
   useEffect(() => {
     if (entry) document.title = entry.title + " — Lacel";
     return () => {
-      document.title = "Lacel — Game Engineering Lab";
+      document.title = t("Lacel — Game Engineering Lab");
     };
   }, [entry]);
   if (!entry) return <Missing />;
@@ -57,10 +59,10 @@ export default function Detail({
               }
         }
       >
-        {room ? "← Back to village" : "← Back to case studies"}
+        {room ? t("← Back to village") : t("← Back to case studies")}
       </Link>
       <p className="eyebrow">
-        {entry.status === "draft" ? "DRAFT PREVIEW" : "CASE STUDY"}{" "}
+        {entry.status === "draft" ? t("DRAFT PREVIEW") : t("CASE STUDY")}{" "}
         {entry.order}
         {" · "}
         {domains.find((domain) => domain.id === entry.domain)?.title}
@@ -96,7 +98,7 @@ export default function Detail({
           const benchmark = key === "validation" && !!metrics?.length;
           return copy(entry[key]) || diagram || benchmark ? (
             <section key={key}>
-              <h2>{label}</h2>
+              <h2>{t(label)}</h2>
               {copy(entry[key]) && <p>{entry[key]}</p>}
               {diagram && (
                 <>
@@ -118,11 +120,11 @@ export default function Detail({
                     <article key={metric.label}>
                       <h3>{metric.label}</h3>
                       <p>
-                        Before {metric.baseline} {metric.unit} → After{" "}
+                        {t("Before")} {metric.baseline} {metric.unit} → {t("After")}{" "}
                         {metric.final} {metric.unit}
                       </p>
                       <p>{metric.context}</p>
-                      <small>Owner-validated measurement</small>
+                      <small>{t("Owner-validated measurement")}</small>
                     </article>
                   ))}
                 </div>

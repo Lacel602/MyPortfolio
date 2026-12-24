@@ -195,7 +195,9 @@ const flowFragment = `
    float glint = smoothstep(.96, 1., sin(p.x * 7. + time * 2.) * sin(p.y * 6. - time * 1.7));
    color += glint * .5;
    color *= mix(vec3(.24, .32, .55), vec3(1.), day);
-   gl_FragColor = vec4(color, .86 - edge * .2);
+   // Fade the last few metres into the ocean before the surfaces coincide.
+   float mouth = 1. - smoothstep(.19, .29, -.12 - vWorld.y);
+   gl_FragColor = vec4(color, (.9 - edge * .2) * mouth);
    #include <colorspace_fragment>
  }`;
 const noiseGlsl = `
@@ -275,7 +277,8 @@ function ribbon(points: Vector3[], width: number, level: (s: number) => number) 
     }
     if (k) {
       const a = (k - 1) * 2;
-      index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      // Wind the strip upward so the current is visible from the village.
+      index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
   }
   const g = new BufferGeometry();

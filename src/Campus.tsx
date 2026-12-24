@@ -1,19 +1,22 @@
+import { useLocale } from "./locale";
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { Color, Fog, Group, Mesh, PerspectiveCamera, Vector3 } from "three";
-import { asset } from "./content";
+import { PhoneLink } from "./Exhibits";
+import { asset, profile } from "./content";
 import Slime, { type SlimeMotion } from "./Slime";
 import Village from "./Scenery";
+import { VillageHints } from "./VillageHints";
 import Interior from "./Interior";
 import { Dust, type DustHandle } from "./fx";
 import { sound } from "./audio";
 import { cut } from "./cutaway";
 import { houses } from "./buildings";
 import { coast, fallBottom, findPath, groundAt, sites, toWorld, walkable } from "./village";
-import { WALL_FOV, gaze, resetExhibits, stepBack, useWall, wallPose } from "./roomView";
+import { WALL_DISTANCE, gaze, resetExhibits, stepBack, useWall, wallFov } from "./roomView";
 import Reader from "./Reader";
-import { FOV, doorPoses, followPose, heroPose, outward, overviewPose, placeSigns, pose, type Pose } from "./villageCamera";
+import { FOV, doorPoses, heroPose, outward, overviewPose, placeSigns, pose, type Pose } from "./villageCamera";
 
 type Props = {
   rooms: { id: string; name: string }[];
@@ -44,8 +47,6 @@ function Model({ url }: { url: string }) {
 
 type SceneProps = Props & {
   activeIndex: number;
-  overview: boolean;
-  setOverview: (v: boolean) => void;
   hover: number;
   setHover: (i: number) => void;
   near: number;
@@ -55,19 +56,20 @@ type SceneProps = Props & {
   setPortalHover: (v: boolean) => void;
   labels: (HTMLButtonElement | null)[];
   fade: RefObject<HTMLDivElement | null>;
+  hint: RefObject<HTMLDivElement | null>;
   reset: number;
   rich: boolean;
   onReady: () => void;
 };
 
 function Scene(props: SceneProps) {
-  const { activeIndex, rooms, onSelect, overview, hover, near, setNear, labels, fade, rich } = props;
+  const { activeIndex, rooms, onSelect, hover, near, setNear, labels, fade, rich } = props;
   const hero = !!props.hero;
   const heroRef = useRef(hero);
   heroRef.current = hero;
   // Flight between the cover shot and the playable views.
   const flight = useRef({ start: -Infinity, t: Infinity, from: pose() });
-  const { camera, size, scene, pointer } = useThree();
+  const { camera, size, scene } = useThree();
   const cam = camera as PerspectiveCamera;
   const avatar = useRef<Group>(null!);
   const village = useRef<Group>(null!);
@@ -76,7 +78,7 @@ function Scene(props: SceneProps) {
   const dust = useRef<DustHandle>(null);
   const player = useRef(SPAWN.clone().setY(groundAt(SPAWN.x, SPAWN.z)));
   const heading = useRef(Math.PI / 6);
-  const motion = useRef<SlimeMotion>({ speed: 0, jump: false, airborne: 0 });
+  const motion = useRef<SlimeMotion>({ speed: 0 });
   const moving = useRef(0);
   const route = useRef<[number, number][]>([]);
   const keys = useRef(new Set<string>());
@@ -91,7 +93,7 @@ function Scene(props: SceneProps) {
   nearRef.current = near;
   const mapBackground = useMemo(() => new Color("#8fd3ff"), []);
   const roomBackground = useMemo(() => new Color("#0d0812"), []);
-  const roomFog = useMemo(() => new Fog("#140c18", 9, 22), []);
+  const roomFog = useMemo(() => new Fog("#140c18", 15, 32), []);
   const deckBackground = useMemo(() => new Color("#f7c39a"), []);
   const deckFog = useMemo(() => new Fog("#f4c2a0", 26, 90), []);
   const walkIn = useRef({ active: false, gone: false });
@@ -146,7 +148,6 @@ function Scene(props: SceneProps) {
   // A new room starts with nothing picked up.
   useEffect(() => {
     resetExhibits();
-    gaze.k = 0;
     return resetExhibits;
   }, [room]);
 
@@ -157,6 +158,12 @@ function Scene(props: SceneProps) {
       return;
     }
     const s = seq.current;
+    if (hero) {
+      if (s.site >= 0) doors.current[s.site] = 0;
+      setRoom(-1);
+      setMode("map");
+      return;
+    }
     if (activeIndex >= 0) {
       if (s.mode === "inside" || s.mode === "swap") {
         if (activeIndex !== s.site) {
@@ -166,7 +173,7 @@ function Scene(props: SceneProps) {
         return;
       }
       s.site = activeIndex;
-      // Close enough to the door: the slime hops in on its own.
+      // Close enough to the door: the slime moves in on its own.
       const site = sites[activeIndex];
       const near = Math.hypot(player.current.x - site.frontX, player.current.z - site.frontZ) < 3.5;
       walkIn.current = { active: near, gone: false };
@@ -176,11 +183,16 @@ function Scene(props: SceneProps) {
       route.current = [];
       props.setHover(-1);
       setMode("enter");
-    } else if (s.mode === "inside" || s.mode === "swap" || s.mode === "enter") {
+    } else if (s.mode === "enter") {
+      doors.current[s.site] = 0;
+      setMode("map");
+    } else if (s.mode === "inside" || s.mode === "swap") {
+      resetExhibits();
+      sound.exitDoor();
       setMode("leave");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeIndex]);
+  }, [activeIndex, hero]);
 
   // Keyboard.
   useEffect(() => {
@@ -189,9 +201,9 @@ function Scene(props: SceneProps) {
       const target = e.target as Element | null;
       if (target?.closest("input,textarea,select")) return;
       const key = e.key.toLowerCase();
+      if (heroRef.current) return;
       sound.unlock();
       const mode = seq.current.mode;
-      if (heroRef.current) return;
       if (mode === "inside" && key === "escape") {
         e.preventDefault();
         if (!stepBack()) onSelect();
@@ -201,16 +213,6 @@ function Scene(props: SceneProps) {
       if ((key === "e" || key === "enter") && nearRef.current >= 0 && (key === "e" || !target?.closest("a,button"))) {
         e.preventDefault();
         onSelect(rooms[nearRef.current].id);
-        return;
-      }
-      if (key === " " && !target?.closest("a,button")) {
-        const frame = document.querySelector(".world-frame");
-        if (!frame?.matches(":hover") && !frame?.contains(document.activeElement)) return;
-        e.preventDefault();
-        if (motion.current.airborne < 0.05 && !motion.current.jump) {
-          motion.current.jump = true;
-          sound.jump();
-        }
         return;
       }
       if (MOVE_KEYS.includes(key) || key === "shift") {
@@ -254,10 +256,11 @@ function Scene(props: SceneProps) {
     [onSelect, rooms],
   );
 
-  const temp = useMemo(() => ({ dir: new Vector3(), ap: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize(), look: new Vector3(), wallPos: new Vector3(), wallTarget: new Vector3() }), []);
+  const temp = useMemo(() => ({ dir: new Vector3(), ap: new Vector3(), fwd: new Vector3(-outward.x, 0, -outward.z).normalize(), right: new Vector3(outward.z, 0, -outward.x).normalize(), look: new Vector3(), wallPos: new Vector3() }), []);
   useFrame((state, frameDt) => {
     const dt = Math.min(frameDt, 0.05);
     const s = seq.current;
+    const previousTime = s.t;
     s.t += dt;
     const aspect = size.width / Math.max(1, size.height);
     const p = player.current;
@@ -320,8 +323,7 @@ function Scene(props: SceneProps) {
     const site = s.site;
     if (s.mode === "map") {
       if (hero) heroPose(aspect, goal.current, state.clock.elapsedTime);
-      else if (overview) overviewPose(aspect, goal.current);
-      else followPose(p, aspect, goal.current);
+      else overviewPose(aspect, goal.current);
       const f = flight.current;
       // Wall-clock time, so the crane keeps pace with the frame sliding across the page.
       f.t = (performance.now() - f.start) / 1000;
@@ -356,7 +358,7 @@ function Scene(props: SceneProps) {
         if (houses[site].ship) sound.bell();
         else sound.doorOpen();
       }
-      // Hop through the doorway (or up the gangplank) once it opens.
+      // Walk through the doorway (or up the gangplank) once it opens.
       const w = walkIn.current;
       if (w.active && t > 1.3 && !w.gone) {
         const sx = houses[site].ship ? sites[site].x : sites[site].doorX,
@@ -393,40 +395,31 @@ function Scene(props: SceneProps) {
         setMode("inside");
       }
     } else if (s.mode === "leave") {
-      const poses = doorPoses(site);
       if (s.t < 0.35) setFade(s.t / 0.35);
       else {
-        if (doors.current[site] === 0 && s.t < 0.5) {
-          doors.current[site] = 1.0001;
-          view.current.pos.copy(poses.out.pos);
-          view.current.target.copy(poses.out.target);
-          from.current.pos.copy(poses.out.pos);
-          from.current.target.copy(poses.out.target);
+        if (previousTime < 0.35) {
+          setRoom(-1);
+          doors.current[site] = 1;
+          overviewPose(aspect, view.current);
           p.set(sites[site].frontX, 0, sites[site].frontZ).setY(groundAt(sites[site].frontX, sites[site].frontZ));
           heading.current = Math.atan2(sites[site].fx, sites[site].fz);
           a.rotation.y = heading.current;
-          props.setOverview(false);
-          motion.current.jump = true;
         }
-        if (s.t > 0.55 && doors.current[site] > 1) {
+        if (previousTime < 0.55 && s.t >= 0.55) {
           doors.current[site] = 0;
           sound.doorClose();
         }
         setFade(1 - (s.t - 0.4) / 0.45);
-        followPose(p, aspect, goal.current);
-        const k = ease(clamp01((s.t - 0.6) / 1.4));
-        view.current.pos.lerpVectors(from.current.pos, goal.current.pos, k);
-        view.current.target.lerpVectors(from.current.target, goal.current.target, k);
-        if (s.t > 2.0) setMode("map");
+        if (s.t >= 0.85) setMode("map");
       }
     }
     /* --- Keep the walk-in clear: dissolve whatever sits between lens and door --- */
     let cutOn = 0;
-    if (s.mode === "enter" || s.mode === "leave") {
+    if (s.mode === "enter") {
       const poses = doorPoses(site);
       cut.uCutA.value.copy(view.current.pos);
       cut.uCutB.value.copy(poses.far.target);
-      cutOn = s.mode === "enter" ? clamp01(s.t / 0.5) : 1 - clamp01((s.t - 0.7) / 1.2);
+      cutOn = clamp01(s.t / 0.5);
     }
     cut.uCutOn.value += (cutOn - cut.uCutOn.value) * (1 - Math.exp(-8 * dt));
     if (s.mode === "enter") {
@@ -448,20 +441,28 @@ function Scene(props: SceneProps) {
     // Walk up to a wall of exhibits (the bookcase, frames, screens).
     gaze.k += ((gaze.wall && showRoom ? 1 : 0) - gaze.k) * (1 - Math.exp(-3.2 * Math.min(frameDt, 0.2)));
     const closeIn = gaze.k * gaze.k * (3 - 2 * gaze.k);
-    const fov = showRoom ? 50 + (WALL_FOV - 50) * closeIn : FOV;
+    // Frame the display wall and the left-hand doorway together.
+    const roomFov = deck ? 50 : Math.max(38, 2 * Math.atan(0.78 / aspect) * 180 / Math.PI);
+    const focusFov = gaze.last ? wallFov(gaze.last, aspect) : roomFov;
+    const fov = showRoom ? roomFov + (focusFov - roomFov) * closeIn : FOV;
     if (cam.fov !== fov) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
     if (showRoom) {
-      const back = 7.3 + Math.max(0, 1.7 - aspect) * 4.5;
-      cam.position.set(pointer.x * 0.35, 2.55 + pointer.y * 0.15, back);
-      temp.look.set(pointer.x * 0.12, 1.25, -1);
+      if (deck) {
+        const lift = Math.max(0, 1 - aspect) * 1.5;
+        cam.position.set(0, 2.55 + lift, 7.3 + Math.max(0, 1.7 - aspect) * 4.5);
+        temp.look.set(0, 1.25, -1);
+      } else {
+        cam.position.set(0, 2.15, 5.15);
+        temp.look.set(0, 1.65, -3);
+      }
       if (gaze.last && gaze.k > 1e-3) {
-        wallPose(gaze.last, aspect, pointer.x, temp.wallPos, temp.wallTarget);
-        temp.wallPos.y += pointer.y * 0.04;
+        const { center, normal } = gaze.last;
+        temp.wallPos.copy(center).addScaledVector(normal, WALL_DISTANCE);
         cam.position.lerp(temp.wallPos, closeIn);
-        temp.look.lerp(temp.wallTarget, closeIn);
+        temp.look.lerp(center, closeIn);
       }
       cam.lookAt(temp.look);
     } else {
@@ -470,19 +471,21 @@ function Scene(props: SceneProps) {
     }
 
     /* --- Signs and sound --- */
-    placeSigns(cam, size.width, size.height, p, labels, s.mode !== "map" || hero || flight.current.t < 1.6);
+    placeSigns(cam, size.width, size.height, p, labels, props.hint.current, s.mode !== "map" || hero || flight.current.t < 1.6);
     if (hero) sound.ambience(0, 0, 0);
     else if (s.mode === "map" || s.mode === "enter" || (s.mode === "leave" && s.t > 0.35)) {
       const r = Math.hypot(p.x, p.z);
       const shore = coast(Math.atan2(p.x, p.z)) - r;
-      const ocean = (overview ? 0.6 : 0.3) + 0.7 * clamp01(1 - shore / 6);
+      const ocean = 0.6 + 0.7 * clamp01(1 - shore / 6);
       const fall = Math.pow(clamp01(1 - Math.hypot(p.x - fallBottom[0], p.z - fallBottom[2]) / 9), 1.4);
       sound.ambience(ocean, fall, 0);
-    } else sound.ambience(0.06, 0, 1);
+    } else if (room === 5) sound.ambience(0.65, 0, 0);
+    else sound.ambience(0.06, 0, 1);
   });
 
-  const onLand = useCallback((strength: number) => {
-    sound.land(strength);
+  const onStep = useCallback((strength: number) => {
+    if (heroRef.current) return;
+    sound.move(strength);
     const p = player.current;
     dust.current?.puff(p.x, p.y, p.z, strength);
   }, []);
@@ -503,7 +506,7 @@ function Scene(props: SceneProps) {
           models={modelUrls.map((url) => (url ? <Suspense fallback={null}><Model url={url} /></Suspense> : null))}
         />
         <group ref={avatar}>
-          <Slime motion={motion} onLand={onLand} rich={rich} paused={false} />
+          <Slime motion={motion} onStep={onStep} rich={rich} paused={false} />
         </group>
         <Dust ref={dust} />
         <mesh ref={marker} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={2}>
@@ -529,14 +532,15 @@ function Scene(props: SceneProps) {
 }
 
 export default function Campus(props: Props) {
+  const { t } = useLocale();
   const labels = useRef<(HTMLButtonElement | null)[]>([]);
+  const hint = useRef<HTMLDivElement>(null);
   const fade = useRef<HTMLDivElement>(null);
   const cursor = useRef<HTMLDivElement>(null);
   const pulse = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState(-1);
   const [near, setNear] = useState(-1);
-  const [overview, setOverview] = useState(true);
   const [mode, setMode] = useState<Mode>(props.active ? "inside" : "map");
   const [portalHover, setPortalHover] = useState(false);
   const [reset, setReset] = useState(0);
@@ -553,10 +557,18 @@ export default function Campus(props: Props) {
     const io = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting), { threshold: 0.02 });
     io.observe(el);
     const hidden = () => sound.suspend(document.hidden);
+    const click = (event: MouseEvent) => {
+      const control = event.target instanceof Element && event.target.closest(".world button, .world a");
+      if (!control || control.matches(".sound-toggle, .exhibit-action, .reader-nav button, .look-book .reader-close")) return;
+      sound.unlock();
+      sound.click();
+    };
+    document.addEventListener("click", click, true);
     document.addEventListener("visibilitychange", hidden);
     return () => {
       io.disconnect();
       document.removeEventListener("visibilitychange", hidden);
+      document.removeEventListener("click", click, true);
       sound.ambience(0, 0, 0);
     };
   }, []);
@@ -568,31 +580,28 @@ export default function Campus(props: Props) {
     if (ready) props.onReady?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
-  // Arriving from the cover always opens on the whole village.
   useEffect(() => {
-    if (props.hero) {
-      setOverview(true);
-      setHover(-1);
-    }
+    if (props.hero) setHover(-1);
   }, [props.hero]);
   if (!supported || failed) throw Error("WebGL unavailable");
   const inRoom = mode === "inside" || mode === "swap";
   const wall = useWall();
-  const roomName = activeIndex >= 0 ? props.rooms[activeIndex].name : "";
+  const roomName = activeIndex >= 0 ? t(props.rooms[activeIndex].name) : "";
   return (
     <>
       <div
         ref={field}
-        className={"playfield" + (hover >= 0 || portalHover ? " pointing" : "")}
+        className={"playfield" + (hover >= 0 || portalHover ? " pointing" : "") + (mode === "inside" && props.active ? " in-room" : "")}
         onPointerMove={(event) => {
           const marker = cursor.current;
           if (!marker || event.pointerType !== "mouse") return;
           const rect = event.currentTarget.getBoundingClientRect();
           marker.style.transform = "translate(" + (event.clientX - rect.left) + "px," + (event.clientY - rect.top) + "px)";
-          marker.hidden = false;
+          marker.hidden = (event.target as Element).closest(".scene-label") !== null;
         }}
         onPointerLeave={() => {
           setHover(-1);
+          setPortalHover(false);
           if (cursor.current) cursor.current.hidden = true;
         }}
         onPointerDown={(e) => {
@@ -626,8 +635,6 @@ export default function Campus(props: Props) {
           <Scene
             {...props}
             activeIndex={activeIndex}
-            overview={overview}
-            setOverview={setOverview}
             hover={hover}
             setHover={setHover}
             near={near}
@@ -636,11 +643,13 @@ export default function Campus(props: Props) {
             portalHover={portalHover}
             setPortalHover={setPortalHover}
             labels={labels.current}
+            hint={hint}
             fade={fade}
             reset={reset}
             rich={rich}
             onReady={() => setReady(true)}
           />
+          {mode === "inside" && props.active === "contact" && !props.hero && <PhoneLink phone={profile.phone} />}
         </Canvas>
         {ready &&
           props.rooms.map((room, i) => (
@@ -649,7 +658,7 @@ export default function Campus(props: Props) {
               ref={(el) => {
                 labels.current[i] = el;
               }}
-              aria-label={room.name}
+              aria-label={t(room.name)}
               tabIndex={mode === "map" ? 0 : -1}
               onPointerEnter={() => setHover(i)}
               onPointerLeave={() => setHover(-1)}
@@ -660,28 +669,24 @@ export default function Campus(props: Props) {
                 if (mode === "map") props.onSelect(room.id);
               }}
             >
-              <span data-short={shortNames[i]}>{room.name}</span>
+              <span data-short={t(shortNames[i])}>{t(room.name)}</span>
             </button>
           ))}
+        <VillageHints
+          anchor={hint}
+          enabled={ready && onScreen && mode === "map" && !props.hero && !props.active}
+          nearby={props.rooms[near]?.id}
+        />
         <div className="world-fade" ref={fade} />
-        {inRoom && <Reader />}
+        {inRoom && props.active && <Reader />}
         <div className="game-cursor" ref={cursor} hidden />
         <div className="tap-pulse" ref={pulse} />
       </div>
-      {!ready && !props.hero && <progress className="hint" aria-label="Preparing scene" />}
-      {props.hero ? null : inRoom ? (
-        <button className="map-toggle" onClick={() => (wall ? stepBack() : props.onSelect())}>
-          {wall ? "← Step back" : "← Back to village"}
-        </button>
-      ) : (
-        <button className="map-toggle" disabled={mode !== "map"} onClick={() => setOverview(!overview)}>
-          {overview ? "Follow slime" : "Village map"}
-        </button>
-      )}
+      {!ready && !props.hero && <progress className="hint" aria-label={t("Preparing scene")} />}
       {!props.hero && <button
         className="sound-toggle"
         aria-pressed={!muted}
-        aria-label={muted ? "Turn sound on" : "Turn sound off"}
+        aria-label={muted ? t("Turn sound on") : t("Turn sound off")}
         onClick={() => {
           sound.unlock();
           sound.setMuted(!muted);
@@ -690,23 +695,26 @@ export default function Campus(props: Props) {
       >
         {muted ? "🔇" : "🔊"}
       </button>}
+      {ready && !props.hero && mode === "map" && !props.active && (
+        <span className="pc-note">{t("Better experience on PC")}</span>
+      )}
       {!inRoom && !props.hero && (
         <button className="reset" disabled={mode !== "map"} onClick={() => setReset(reset + 1)}>
-          ⌂ Reset
+          ⌂ {t("Reset")}
         </button>
       )}
       {props.hero ? null : inRoom ? (
         <span className="hint">
           {wall
-            ? activeIndex === 0 && wall.normal.z > 0.5
-              ? "Pick a book to read it · Esc to step back"
-              : "Pick one to open it · Esc to step back"
+            ? wall.kind === "library"
+              ? t("Pick a book to read it · Esc to step back")
+              : t("Pick one to open it · Esc to step back")
             : activeIndex === 5
-              ? roomName + " · tap the letters on the chart table · door or Esc to leave"
-              : roomName + " · click the " + (activeIndex === 0 ? "bookcase or frames" : "wall display") + " to look closer · Esc to leave"}
+              ? t("Tap the letters on the chart table to read about me")
+              : roomName}
         </span>
       ) : (
-        near >= 0 && mode === "map" && <span className="hint">E · Enter {props.rooms[near].name}</span>
+        near >= 0 && mode === "map" && <span className="hint">E · {t("Enter")} {t(props.rooms[near].name)}</span>
       )}
     </>
   );

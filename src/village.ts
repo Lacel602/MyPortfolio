@@ -1,6 +1,9 @@
 import {
   CanvasTexture,
   CylinderGeometry,
+  ExtrudeGeometry,
+  RepeatWrapping,
+  Shape,
   DodecahedronGeometry,
   Color,
   DataTexture,
@@ -651,24 +654,103 @@ function stairs(b: Builder, r: (typeof ramps)[number], steps: number, tint: stri
   }
 }
 
+function buildWell() {
+  const b = new Builder();
+  const rand = random(238);
+  const { timber, wood, woodLight, iron } = palette;
+  const half = Math.PI / 2;
+  const across: V3 = [0, 0, half];
+
+  // Staggered masonry with an open shaft. The water sits below the coping.
+  for (let row = 0; row < 4; row++) {
+    const cap = row === 3;
+    const outer = cap ? 0.71 : row === 0 ? 0.68 : 0.64;
+    const inner = cap ? 0.43 : 0.45;
+    const step = Math.PI / 6;
+    const w = (r: number) => r * Math.tan(step / 2) - 0.012;
+    const wedge = new Shape();
+    wedge.moveTo(-w(outer), outer);
+    wedge.lineTo(w(outer), outer);
+    wedge.lineTo(w(inner), inner);
+    wedge.lineTo(-w(inner), inner);
+    wedge.closePath();
+    const block = new ExtrudeGeometry(wedge, {
+      depth: 0.164, bevelSize: 0.01, bevelThickness: 0.012, bevelSegments: 1,
+    }).rotateX(-half);
+    for (let i = 0; i < 12; i++) {
+      const color = shade(cap ? "#ead6b2" : "#b6a99c", rand() * 0.14 - 0.07);
+      b.push(block.clone(), [0, row * 0.19 - 0.035, 0], color, [0, (i + (row % 2) / 2) * step, 0]);
+    }
+    block.dispose();
+  }
+  b.lathe([0, 0, 0], [[0.59, 0], [0.59, 0.68], [0.48, 0.68], [0.48, 0]], "#796555", 24);
+  b.cyl([0, 0.535, 0], 0.49, 0.49, 0.03, "#319cb9", 24);
+  b.torus([0, 0.551, 0], 0.26, 0.008, "#a3ebec", 4.6, [-half, 0.5, 0], [4, 16]);
+
+  // Timber supports, winding drum and a suspended pail.
+  const z = -0.16;
+  for (const side of [-1, 1]) {
+    const x = side * 0.57;
+    b.box([x, 1.28, z], [0.13, 1.19, 0.14], wood);
+    for (const y of [0.77, 1.55]) b.box([x, y, z], [0.16, 0.09, 0.17], timber);
+    b.box([x, 1.62, z], [0.14, 0.1, 1.03], timber);
+    for (const d of [-1, 1])
+      b.box([x, 1.43, z + d * 0.19], [0.085, 0.48, 0.085], woodLight, [d * 0.83, 0, 0]);
+  }
+  b.cyl([0, 1.24, z], 0.064, 0.064, 1.48, timber, 10, across);
+  b.box([-0.75, 1.13, z], [0.055, 0.29, 0.065], iron);
+  b.cyl([-0.83, 1.02, z], 0.04, 0.04, 0.18, woodLight, 8, across);
+  for (let i = -3; i <= 3; i++)
+    b.cyl([i * 0.04, 1.24, z], 0.085, 0.085, 0.038, "#eac084", 10, across);
+  b.cyl([0, 1.15, z + 0.08], 0.014, 0.014, 0.21, "#eac084", 6);
+  b.torus([0, 0.93, z + 0.08], 0.14, 0.013, iron, Math.PI, undefined, [4, 10]);
+  b.lathe([0, 0.73, z + 0.08], [[0.11, 0], [0.15, 0.22], [0.13, 0.22], [0.095, 0.02], [0, 0.02]], woodLight, 10);
+  for (const h of [0.04, 0.19])
+    b.torus([0, 0.73 + h, z + 0.08], 0.112 + h * 0.18, 0.014, iron, Math.PI * 2, [half, 0, 0], [4, 10]);
+
+  // Overlapping terracotta tiles and a rounded ridge.
+  for (const side of [-1, 1]) {
+    const tilt: V3 = [side * Math.atan2(0.36, 0.54), 0, 0];
+    b.box([0, 1.79, z + side * 0.27], [1.68, 0.09, 0.66], timber, tilt);
+    for (let row = 0; row < 3; row++) {
+      for (let i = -3; i <= 3; i++) {
+        const at: V3 = [i * 0.25, 2 - row * 0.13, z + side * (0.11 + row * 0.18)];
+        b.box(at, [0.246, 0.066, 0.245], shade("#ce593a", rand() * 0.09 - 0.045), tilt);
+      }
+    }
+  }
+  b.cyl([0, 2.06, z], 0.078, 0.078, 1.8, "#ed8951", 8, across);
+
+  // Project a subtle grain in local coordinates across the merged pieces.
+  const geometry = b.finish()!;
+  const { position, normal } = geometry.attributes;
+  const uv = new Float32Array(position.count * 2);
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    uv[i * 2] = Math.abs(normal.getX(i)) > 0.72 ? z : x;
+    uv[i * 2 + 1] = Math.abs(normal.getY(i)) > 0.72 ? z : y;
+  }
+  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  const grain = document.createElement("canvas");
+  grain.width = grain.height = 128;
+  const ctx = grain.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = "rgba(100, 72, 53, 0.21)";
+  for (let i = 0; i < 480; i++)
+    ctx.fillRect(rand() * 128, rand() * 128, 1 + rand() * 6, 1 + rand() * 1.5);
+  const texture = new CanvasTexture(grain);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  const [x, worldZ] = plaza.c;
+  return { geometry, texture, at: [x, height(x, worldZ), worldZ] as V3, yaw: AZ + 0.46 };
+}
+export const well = buildWell();
+
 function buildDecor() {
   const props = new Builder();
   const foliage = new Builder(true);
   const glow = new Builder();
 
-  // Plaza well.
-  {
-    const [x, z] = plaza.c;
-    const y = height(x, z);
-    props.cyl([x, y + 0.3, z], 0.62, 0.66, 0.6, palette.stone, 16);
-    props.torus([x, y + 0.62, z], 0.6, 0.08, palette.stoneDark, Math.PI * 2, [Math.PI / 2, 0, 0], [6, 20]);
-    glow.cyl([x, y + 0.5, z], 0.5, 0.5, 0.02, "#58c8ff", 16);
-    halos.push({ x, y: y + 0.6, z, color: "#5fd4ff", size: 1.6, flicker: 0.05 });
-    for (const side of [-1, 1]) props.box([x + side * 0.6, y + 0.95, z], [0.1, 1.3, 0.1], palette.wood);
-    props.cyl([x, y + 1.35, z], 0.05, 0.05, 1.3, palette.timber, 6, [0, 0, Math.PI / 2]);
-    props.prism([x, y + 1.55, z], 0.85, 0.5, 1.0, "#c0563f", Math.PI / 2);
-    props.cyl([x, y + 0.95, z + 0.0], 0.12, 0.1, 0.18, palette.wood, 8);
-  }
   // Signpost on the plaza.
   {
     const [x, z] = W([1.5, -2.6]);

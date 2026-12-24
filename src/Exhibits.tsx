@@ -1,8 +1,8 @@
+import { useLocale } from "./locale";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFrame, type ThreeEvent } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
+import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { SceneLabel } from "./SceneLabel";
 import {
-  type BufferGeometry,
   CanvasTexture,
   Group,
   IcosahedronGeometry,
@@ -14,10 +14,10 @@ import {
 } from "three";
 import { Builder, palette, random, shade, type V3 } from "./geo";
 import { Halos, type Glow } from "./fx";
-import { domains, studyProjects, type Entry } from "./content";
+import { studyProjects, type Entry } from "./content";
 import { icons } from "./shared";
 import { sound } from "./audio";
-import { lookAt, read, shelves, useReading, useWall, type Wall } from "./roomView";
+import { lookAt, openAfterMotion, PORTRAIT_WIDTH, buildShelves, useReading, useWall, type Wall } from "./roomView";
 
 /* ------------------------------- Painting ------------------------------- */
 function paint(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
@@ -128,9 +128,19 @@ function plaque(text: string, width = 256, height = 64, size = 38) {
     c.fillText(text, width / 2, height / 2 + 2);
   });
 }
-const domainOf = (entry: Entry) => domains.find((item) => item.id === entry.domain);
 
-function painting(entry: Entry, accent: string, index: number) {
+// Keep the full title on the artwork even when the translation is longer.
+function titleLines(c: CanvasRenderingContext2D, title: string, font: string, size: number) {
+  for (; size > 20; size--) {
+    c.font = "700 " + size + "px " + font;
+    const lines = wrap(c, title, 470, 3);
+    if (lines.length <= 2) return lines;
+  }
+  c.font = "700 20px " + font;
+  return wrap(c, title, 470, 2);
+}
+
+function painting(entry: Entry, accent: string, index: number, prefix: string) {
   return paint(512, 400, (c) => {
     const rand = random(hash(entry.slug));
     const hue = ((hash(entry.slug) % 9) - 4) * 0.045;
@@ -159,15 +169,15 @@ function painting(entry: Entry, accent: string, index: number) {
     c.fillStyle = "rgba(20,10,4,.55)";
     c.fillRect(0, 268, 512, 132);
     c.fillStyle = "#fff3d8";
-    c.font = "700 32px " + SERIF;
     c.textAlign = "center";
-    wrap(c, entry.title, 470, 2).forEach((line, i) => c.fillText(line, 256, 312 + i * 38));
+    const title = titleLines(c, entry.title, SERIF, 32);
+    title.forEach((line, i) => c.fillText(line, 256, title.length === 1 ? 329 : 310 + i * 38));
     c.font = "italic 18px " + SERIF;
     c.fillStyle = "#f2d9a8";
-    c.fillText("No. " + String(entry.order ?? index + 1).padStart(2, "0"), 256, 384);
+    c.fillText(prefix + String(entry.order ?? index + 1).padStart(2, "0"), 256, 384);
   });
 }
-function display(entry: Entry, accent: string) {
+function display(entry: Entry, accent: string, domain: string) {
   return paint(512, 320, (c) => {
     const rand = random(hash(entry.slug));
     c.fillStyle = "#04121c";
@@ -186,9 +196,8 @@ function display(entry: Entry, accent: string) {
     }
     c.fillStyle = "#e9fbff";
     c.font = "600 16px Consolas, monospace";
-    c.fillText((domainOf(entry)?.title ?? "").toUpperCase(), 84, 23);
-    c.font = "700 28px " + "system-ui, sans-serif";
-    wrap(c, entry.title, 470, 2).forEach((line, i) => c.fillText(line, 22, 76 + i * 33));
+    c.fillText(domain.toUpperCase(), 84, 23);
+    titleLines(c, entry.title, "system-ui, sans-serif", 28).forEach((line, i) => c.fillText(line, 22, 76 + i * 33));
     // A chart: the case's own metrics when it has them, a trace otherwise.
     const metric = entry.metrics?.[0];
     const top = 150,
@@ -349,7 +358,7 @@ function fillShelf(b: Builder, g: Builder, glows: Glow[], from: number, to: numb
 }
 
 /* -------------------------------- Bookcase ------------------------------ */
-const CASE = { w: 2.9, d: 0.44, base: 0.18, row: 0.8, side: 0.09 };
+const CASE = { w: 3.35, d: 0.44, base: 0.18, row: 0.8, side: 0.09 };
 type BookSpec = { entry: Entry; x: number; y: number; t: number; h: number; color: string };
 
 /**
@@ -358,19 +367,22 @@ type BookSpec = { entry: Entry; x: number; y: number; t: number; h: number; colo
  * a book to take it down and read it.
  */
 export function Bookcase({ at, accent }: { at: V3; accent: string }) {
+  const { t, projects } = useLocale();
+  const shelves = useMemo(() => buildShelves(projects), [projects]);
   const wall = useMemo<Wall>(
-    () => ({ center: new Vector3(at[0], at[1] + 1.66, at[2] + 0.3), normal: new Vector3(0, 0, 1), width: 3.2, height: 3.5 }),
+    () => ({ kind: "library", center: new Vector3(at[0], at[1] + 1.66, at[2] + 0.3), normal: new Vector3(0, 0, 1), width: CASE.w + 0.3, height: 3.5 }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [at[0], at[1], at[2]],
   );
-  const looking = useWall() === wall;
+  const currentWall = useWall();
+  const looking = currentWall === wall;
   const reading = useReading();
   const open = reading?.kind === "project" ? reading.entry.slug : undefined;
   const [hover, setHover] = useState<string>();
   const [taking, setTaking] = useState<string>();
   useEffect(() => {
-    if (!reading) setTaking(undefined);
-  }, [reading]);
+    if (!reading || !looking) setTaking(undefined);
+  }, [reading, looking]);
 
   const built = useMemo(() => {
     const b = new Builder();
@@ -389,6 +401,8 @@ export function Bookcase({ at, accent }: { at: V3; accent: string }) {
     b.box([0, base / 2, d / 2], [w, base, d], dark);
     b.box([0, base - 0.01, d / 2 + 0.01], [w - 0.02, 0.03, d], wood);
     for (let k = 1; k <= 3; k++) b.box([0, base + k * row - 0.02, d / 2], [w - side * 2, 0.05, d], wood);
+    for (const side of [-1, 1])
+      g.box([side * (w / 2 - 0.05), top / 2, d + 0.03], [0.025, top, 0.01], "#ffc968");
     // Crown with an arch in the house colour.
     b.box([0, top + 0.08, d / 2 + 0.02], [w + 0.16, 0.16, d + 0.08], dark);
     b.box([0, top + 0.34, d + 0.02], [w * 0.62, 0.36, 0.05], shade(accent, -0.22));
@@ -408,12 +422,14 @@ export function Bookcase({ at, accent }: { at: V3; accent: string }) {
     shelves.forEach((shelf, k) => {
       const y = base + k * row;
       let x = left;
+      const slotWidth = (right - left - 0.1) / Math.max(1, shelf.books.length);
+      const gap = Math.min(0.012, slotWidth * 0.1);
       for (const entry of shelf.books) {
         const r = random(hash(entry.slug));
-        const t = 0.15 + r() * 0.05,
+        const t = Math.min(0.21 + r() * 0.05, slotWidth - gap),
           h = 0.56 + r() * 0.1;
         books.push({ entry, x: x + t / 2, y, t, h, color: BOOK_COLORS[hash(entry.slug) % BOOK_COLORS.length] });
-        x += t + 0.012;
+        x += t + gap;
       }
       if (shelf.books.length) {
         // Brass bookend.
@@ -424,21 +440,22 @@ export function Bookcase({ at, accent }: { at: V3; accent: string }) {
       fillShelf(b, g, glows, x, right, y + 0.005, 0.24, 31 + k * 17, accent);
     });
     return { solid: b.finish()!, glow: g.finish()!, glows, books, top };
-  }, [accent]);
+  }, [accent, shelves]);
 
-  const plaques = useMemo(() => [...shelves.map((s) => plaque(s.year, 256, 64, 44)), plaque("Project Library", 512, 96, 46)], []);
+  const plaques = useMemo(() => [...shelves.map((s) => plaque(s.year, 256, 64, 44)), plaque(t("Project Library"), 512, 96, 46)], [t, shelves]);
   useEffect(() => () => plaques.forEach((t) => t.dispose()), [plaques]);
 
   const focus = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    if (!looking) {
-      sound.unlock();
-      lookAt(wall);
-    }
+    if (!looking) lookAt(wall);
   };
   return (
     <group position={at}>
-      <group onClick={focus}>
+      {!currentWall && <SceneLabel at={[0, 3.54, 0.45]} text={t("Browse projects")} wall={wall} />}
+      <group onClick={focus}
+        onPointerOver={() => document.documentElement.classList.add("exhibit-hover")}
+        onPointerOut={() => document.documentElement.classList.remove("exhibit-hover")}
+      >
         <mesh geometry={built.solid} castShadow receiveShadow>
           <meshStandardMaterial vertexColors roughness={0.78} />
         </mesh>
@@ -453,7 +470,7 @@ export function Bookcase({ at, accent }: { at: V3; accent: string }) {
         ))}
         <mesh position={[0, built.top + 0.34, CASE.d + 0.05]}>
           <planeGeometry args={[1.5, 0.28]} />
-          <meshStandardMaterial map={plaques[3]} metalness={0.5} roughness={0.35} />
+          <meshBasicMaterial map={plaques[3]} toneMapped={false} />
         </mesh>
       </group>
       {built.books.map((spec) => (
@@ -469,7 +486,7 @@ export function Bookcase({ at, accent }: { at: V3; accent: string }) {
             if (taking) return;
             setTaking(spec.entry.slug);
             sound.unlock();
-            window.setTimeout(() => read({ kind: "project", entry: spec.entry }), 420);
+            openAfterMotion({ kind: "project", entry: spec.entry }, 420);
           }}
         />
       ))}
@@ -497,13 +514,15 @@ function Book({
   onOpen: () => void;
 }) {
   const group = useRef<Group>(null!);
+  const lift = useRef(0);
   const pull = useRef(0);
   const turn = useRef(0);
   const materials = useMemo(() => {
     const pages = new MeshStandardMaterial({ color: "#eadcbc", roughness: 0.95 });
     const back = new MeshStandardMaterial({ color: spec.color, roughness: 0.7 });
     const front = new MeshStandardMaterial({ map: cover(spec.entry, spec.color), roughness: 0.6 });
-    const edge = new MeshStandardMaterial({ map: spine(spec.entry, spec.color), roughness: 0.55, emissive: "#ffb45a", emissiveIntensity: 0 });
+    const binding = spine(spec.entry, spec.color);
+    const edge = new MeshStandardMaterial({ map: binding, roughness: 0.55, emissiveMap: binding, emissive: "#ffffff" });
     return [front, back, pages, pages, edge, pages];
   }, [spec]);
   useEffect(
@@ -516,20 +535,22 @@ function Book({
   );
   useFrame((_, dt) => {
     const k = 1 - Math.exp(-9 * dt);
-    pull.current += ((out ? 1 : hover && looking ? 0.28 : 0) - pull.current) * k;
+    lift.current += ((hover && !out ? 1 : 0) - lift.current) * (1 - Math.exp(-14 * dt));
+    pull.current += ((out ? 1 : hover ? 0.28 : 0) - pull.current) * k;
     turn.current += ((out ? 1 : 0) - turn.current) * (1 - Math.exp(-6 * dt));
     const g = group.current;
-    g.position.set(spec.x, spec.y + spec.h / 2 + 0.025 + turn.current * 0.25, 0.22 + pull.current * 0.22 + turn.current * 0.45);
+    g.position.set(0, lift.current * 0.065 + turn.current * 0.25, pull.current * 0.22 + turn.current * 0.45);
     g.rotation.set(0, -turn.current * Math.PI * 0.5, -turn.current * 0.08);
-    (materials[4] as MeshStandardMaterial).emissiveIntensity = hover && looking ? 0.22 : 0;
+    (materials[4] as MeshStandardMaterial).emissiveIntensity = hover ? 1.6 : 0.5;
   });
   return (
-    <group ref={group}>
+    <group position={[spec.x, spec.y + spec.h / 2 + 0.025, 0.22]}>
+      {/* Keep the hit area on the shelf while the visible book moves. */}
       <mesh
-        material={materials}
-        castShadow
+        position={[0, 0.033, 0.06]}
         onPointerOver={(e) => {
           e.stopPropagation();
+          if (!out && !hover && e.pointerType !== "touch") sound.bookHover();
           setHover(true);
           document.documentElement.classList.add("exhibit-hover");
         }}
@@ -543,14 +564,18 @@ function Book({
           else onFocus();
         }}
       >
-        <boxGeometry args={[spec.t, spec.h, 0.32]} />
+        <boxGeometry args={[spec.t, spec.h + 0.066, 0.32]} />
+        <meshBasicMaterial visible={false} />
       </mesh>
-      {hover && looking && !out && (
-        <Html position={[0, spec.h / 2 + 0.1, 0.1]} center className="shelf-tip" zIndexRange={[5, 0]}>
-          <strong>{spec.entry.title}</strong>
-          <span>{[spec.entry.gameGenre, spec.entry.platform].filter(Boolean).join(" · ")}</span>
-        </Html>
-      )}
+      <group ref={group}>
+        <mesh material={materials} castShadow>
+          <boxGeometry args={[spec.t, spec.h, 0.32]} />
+        </mesh>
+        {hover && looking && !out && (
+          <SceneLabel at={[0, spec.h / 2 + 0.15, 0.1]} text={spec.entry.title}
+            detail={[spec.entry.gameGenre, spec.entry.platform].filter(Boolean).join(" · ")} />
+        )}
+      </group>
     </group>
   );
 }
@@ -564,7 +589,6 @@ export function Gallery({
   entries,
   look,
   at,
-  yaw = 0,
   width,
   height,
   accent,
@@ -572,28 +596,35 @@ export function Gallery({
   entries: Entry[];
   look: "frame" | "screen";
   at: V3;
-  yaw?: number;
   width: number;
   height: number;
   accent: string;
 }) {
-  const wall = useMemo<Wall>(() => {
-    const normal = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
-    return { center: new Vector3(at[0], at[1] + height / 2, at[2]).addScaledVector(normal, 0.1), normal, width: width + 0.3, height: height + 0.35 };
-  }, [at[0], at[1], at[2], yaw, width, height]);
-  const looking = useWall() === wall;
+  const { t } = useLocale();
+  const wall = useMemo<Wall>(() => ({
+    kind: "gallery",
+    center: new Vector3(at[0], at[1] + height / 2, at[2] + 0.1),
+    normal: new Vector3(0, 0, 1),
+    width,
+    height: height + 0.35,
+  }), [at[0], at[1], at[2], width, height]);
+  const currentWall = useWall();
+  const looking = currentWall === wall;
+  const portrait = useThree(({ size }) => size.width < size.height);
+  const compact = portrait && looking;
   const reading = useReading();
   const open = reading?.kind === "study" ? reading.entry.slug : undefined;
   const [hover, setHover] = useState<string>();
 
   const layout = useMemo(() => {
     const n = Math.max(1, entries.length);
-    const cols = n <= 3 ? n : Math.ceil(n / 2);
+    const cols = compact ? Math.min(2, n) : n <= 3 ? n : Math.ceil(n / 2);
     const rows = Math.ceil(n / cols);
-    const cellW = width / cols,
+    const cellW = (compact ? PORTRAIT_WIDTH : width) / cols,
       cellH = height / rows;
     const aspect = look === "screen" ? 1.6 : 1.28;
-    const fw = Math.min(cellW * (look === "frame" ? 0.72 : 0.84), cellH * (look === "frame" ? 0.66 : 0.8) * aspect);
+    const gap = look === "frame" ? 0.37 : 0.16;
+    const fw = Math.max(0.1, Math.min(cellW - 0.22, (cellH - gap) * aspect));
     const fh = fw / aspect;
     return entries.map((entry, i) => {
       const r = Math.floor(i / cols);
@@ -601,16 +632,19 @@ export function Gallery({
       const c = i - r * cols;
       return {
         entry,
-        x: (c - (inRow - 1) / 2) * cellW,
+        x: (c - (inRow - 1) / 2) * Math.min(cellW, fw + 0.5),
         y: height - (r + 0.5) * cellH,
         w: fw,
         h: fh,
       };
     });
-  }, [entries, width, height, look]);
+  }, [entries, width, height, look, compact]);
 
   return (
-    <group position={at} rotation={[0, yaw, 0]}>
+    <group position={at}>
+      {!currentWall && entries.length > 0 && (
+        <SceneLabel at={[0, height + 0.24, 0.18]} text={t("View case studies")} wall={wall} />
+      )}
       {/* An invisible backboard catches the first click anywhere on the wall. */}
       <mesh
         position={[0, height / 2, 0.02]}
@@ -639,9 +673,8 @@ export function Gallery({
           open={open === item.entry.slug}
           setHover={(on) => setHover((was) => (on ? item.entry.slug : was === item.entry.slug ? undefined : was))}
           onClick={() => {
-            sound.unlock();
             if (!looking) return lookAt(wall);
-            window.setTimeout(() => read({ kind: "study", entry: item.entry, look }), 220);
+            openAfterMotion({ kind: "study", entry: item.entry, look }, 220);
           }}
         />
       ))}
@@ -657,7 +690,6 @@ function Console({ width, accent }: { width: number; accent: string }) {
     b.box([0, 0.78, 0.3], [width + 0.2, 0.07, 0.55], "#4a2b19");
     for (const s of [-1, 1]) b.box([s * (width / 2), 0.39, 0.3], [0.08, 0.78, 0.5], "#3a2114");
     b.box([0, 0.5, 0.06], [width, 0.5, 0.04], shade(accent, -0.3));
-    for (let k = 0; k < 6; k++) b.cyl([-width / 2 + 0.3 + k * ((width - 0.6) / 5), 0.06, 0.12], 0.02, 0.02, 0.9, "#20262e", 6, [0, 0, Math.PI / 2 - 0.2 + k * 0.08]);
     b.box([-0.5, 0.83, 0.38], [0.5, 0.03, 0.18], "#20262e");
     b.box([0.45, 0.83, 0.4], [0.16, 0.03, 0.1], "#20262e");
     return b.finish()!;
@@ -690,13 +722,15 @@ function Exhibit({
   setHover: (on: boolean) => void;
   onClick: () => void;
 }) {
+  const { t, domains } = useLocale();
   const group = useRef<Group>(null!);
   const screen = useRef<MeshBasicMaterial>(null!);
   const lift = useRef(0);
   const { w, h } = item;
+  const domain = domains.find(d => d.id === item.entry.domain)?.title ?? "";
   const texture: Texture = useMemo(
-    () => (look === "screen" ? display(item.entry, accent) : painting(item.entry, accent, index)),
-    [item.entry, look, accent, index],
+    () => (look === "screen" ? display(item.entry, accent, domain) : painting(item.entry, accent, index, t("No. "))),
+    [item.entry, look, accent, index, domain, t],
   );
   useEffect(() => () => texture.dispose(), [texture]);
   const frame = useMemo(() => {
@@ -705,7 +739,7 @@ function Exhibit({
     const glows: Glow[] = [];
     if (look === "frame") {
       const t = 0.07;
-      const gold = shade(palette.gold, -0.05);
+      const gold = "#efae47";
       for (const s of [-1, 1]) {
         b.box([0, s * (h / 2 + t / 2), 0.03], [w + t * 2, t, 0.07], gold);
         b.box([s * (w / 2 + t / 2), 0, 0.03], [t, h, 0.07], gold);
@@ -726,18 +760,20 @@ function Exhibit({
       b.box([0, 0, -0.05], [0.12, 0.12, 0.1], "#2a313b");
       glows.push({ at: [w / 2 - 0.02, -h / 2 - 0.03, 0.08], color: "#6bffb0", size: 0.18, flicker: 0.1 });
     }
+    const rim = look === "screen" ? "#79edff" : "#ffdb85";
+    for (const s of [-1, 1]) {
+      g.box([0, s * (h / 2 + 0.02), 0.076], [w + 0.06, 0.018, 0.01], rim);
+      g.box([s * (w / 2 + 0.02), 0, 0.076], [0.018, h + 0.06, 0.01], rim);
+    }
     return { solid: b.finish()!, glow: g.finish(), glows };
   }, [w, h, look]);
 
-  useFrame(({ clock }, dt) => {
-    lift.current += ((open ? 1 : hover && looking ? 0.5 : 0) - lift.current) * (1 - Math.exp(-10 * dt));
+  useFrame((_, dt) => {
+    lift.current += ((open ? 1 : hover ? 0.65 : 0) - lift.current) * (1 - Math.exp(-10 * dt));
     const g = group.current;
     g.position.set(item.x, item.y, 0.05 + lift.current * 0.12);
     g.scale.setScalar(1 + lift.current * 0.05);
-    if (screen.current) {
-      const flicker = 0.92 + Math.sin(clock.elapsedTime * 50 + index) * 0.015 + (hover && looking ? 0.25 : 0);
-      screen.current.color.setScalar(flicker);
-    }
+    screen.current.color.setScalar(hover ? 1.35 : 1);
   });
   return (
     <group ref={group}>
@@ -749,8 +785,12 @@ function Exhibit({
           <meshBasicMaterial vertexColors toneMapped={false} />
         </mesh>
       )}
+      <mesh position={[0, 0, 0.06]}>
+        <planeGeometry args={[w, h]} />
+        <meshBasicMaterial ref={screen} map={texture} toneMapped={false} />
+      </mesh>
       <mesh
-        position={[0, 0, 0.06]}
+        position={[0, 0, 0.09]}
         onPointerOver={(e) => {
           e.stopPropagation();
           setHover(true);
@@ -765,88 +805,32 @@ function Exhibit({
           onClick();
         }}
       >
-        <planeGeometry args={[w, h]} />
-        {look === "screen" ? (
-          <meshBasicMaterial ref={screen} map={texture} toneMapped={false} />
-        ) : (
-          <meshStandardMaterial map={texture} roughness={0.85} emissive="#ffffff" emissiveMap={texture} emissiveIntensity={hover && looking ? 0.32 : 0.14} />
-        )}
+        <planeGeometry args={[w + 0.14, h + 0.14]} />
+        <meshBasicMaterial visible={false} />
       </mesh>
       <Halos glows={frame.glows} />
       {hover && looking && !open && (
-        <Html position={[0, -h / 2 - 0.22, 0.1]} center className="shelf-tip" zIndexRange={[5, 0]}>
-          <strong>{item.entry.title}</strong>
-          <span>{studyProjects(item.entry).map((p) => p.title).join(" · ")}</span>
-        </Html>
+        <SceneLabel at={[0, -h / 2 - 0.2, 0.1]} text={item.entry.title}
+          detail={studyProjects(item.entry).map((p) => p.title).join(" · ")} />
       )}
     </group>
   );
 }
 
 /* ------------------------------ The ship's crew ------------------------- */
-const phoneText = (phone: string) => phone.replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3");
-
-/** A gull perched on the rail, the captain's phone number above its head. */
-export function PerchedGull({ at, yaw, body, wing, phone }: { at: V3; yaw: number; body: BufferGeometry; wing: BufferGeometry; phone?: string | null }) {
-  const bird = useRef<Group>(null!);
-  const wings = useRef<Group[]>([]);
-  const [hover, setHover] = useState(false);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    // Mostly still; now and then it ruffles its wings or cocks its head.
-    const flap = Math.max(0, Math.sin(t * 0.7) - 0.93) * 14;
-    wings.current.forEach((w, i) => w && (w.rotation.x = (i ? -1 : 1) * flap * Math.sin(t * 22) * 0.4));
-    bird.current.position.y = at[1] + Math.abs(Math.sin(t * 0.9)) * 0.01 + (hover ? 0.03 : 0);
-    bird.current.rotation.y = yaw + Math.sin(t * 0.45) * 0.25 + (Math.sin(t * 0.13) > 0.6 ? 0.45 : 0);
-  });
-  const valid = !!phone && /^0\d{9}$/.test(phone);
+// This anchor belongs to the stationary camera space, outside the rocking ship.
+export function PhoneLink({ phone }: { phone?: string | null }) {
+  const reading = useReading();
+  if (reading || !phone || !/^0\d{9}$/.test(phone)) return null;
   return (
-    <group ref={bird} position={at} rotation={[0, yaw, 0]} scale={1.6}>
-      <group rotation={[-0.42, 0, 0]}>
-      <mesh geometry={body} castShadow>
-        <meshStandardMaterial vertexColors roughness={0.6} />
-      </mesh>
-      {[-1, 1].map((side, i) => (
-        <group
-          key={side}
-          ref={(g) => {
-            if (g) wings.current[i] = g;
-          }}
-          position={[side * 0.1, 0.07, 0.08]}
-          scale={[side * 0.5, 0.5, 0.5]}
-          rotation={[0, side * (Math.PI / 2 - 0.1), 0]}
-        >
-          <mesh geometry={wing}>
-            <meshStandardMaterial vertexColors roughness={0.6} side={2} />
-          </mesh>
-        </group>
-      ))}
-      </group>
-      {/* Feet on the rail. */}
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * 0.04, -0.12, 0.02]}>
-          <cylinderGeometry args={[0.008, 0.008, 0.09, 5]} />
-          <meshStandardMaterial color="#ffac21" />
-        </mesh>
-      ))}
-      {valid && (
-        <Html position={[0, 0.48, 0.12]} center zIndexRange={[6, 0]}>
-          <a
-            className="gull-bubble"
-            href={"tel:+84" + phone!.slice(1)}
-            onPointerEnter={() => setHover(true)}
-            onPointerLeave={() => setHover(false)}
-          >
-            <span aria-hidden="true">☎</span> {phoneText(phone!)}
-          </a>
-        </Html>
-      )}
-    </group>
+    <SceneLabel at={[1.22, 2.04, 3.35]} href={"tel:+84" + phone.slice(1)}
+      text={"☎  " + phone.replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3")} />
   );
 }
 
 /** A wooden tag tied to the mast with the contact email burnt into it. */
 export function EmailTag({ at, yaw = 0, email }: { at: V3; yaw?: number; email?: string | null }) {
+  const { t } = useLocale();
   const tag = useRef<Group>(null!);
   const [hover, setHover] = useState(false);
   const valid = !!email && /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email);
@@ -874,16 +858,16 @@ export function EmailTag({ at, yaw = 0, email }: { at: V3; yaw?: number; email?:
         c.fillStyle = "#3a1f0a";
         c.textAlign = "center";
         c.font = "italic 34px " + SERIF;
-        c.fillText("Write to the captain", 512, 74);
+        c.fillText(t("Write to the captain"), 512, 74);
         let size = 66;
         c.font = "700 " + size + "px " + SERIF;
-        const text = valid ? email! : "Mail coming soon";
+        const text = valid ? email! : t("Mail coming soon");
         while (c.measureText(text).width > 800 && size > 30) c.font = "700 " + (size -= 2) + "px " + SERIF;
         c.fillText(text, 512, 168);
         icon(c, "mail", 70, 120, 64, "#3a1f0a", 2.2);
         icon(c, "mail", 954, 120, 64, "#3a1f0a", 2.2);
       }),
-    [email, valid],
+    [email, valid, t],
   );
   useEffect(() => () => texture.dispose(), [texture]);
   useFrame(({ clock }) => {

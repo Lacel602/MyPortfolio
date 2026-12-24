@@ -6,7 +6,7 @@ export const FOV = 30;
 const elevation = MathUtils.degToRad(47);
 const azimuth = MathUtils.degToRad(29);
 // The camera always looks along -outward, so cottage doors (which face the
-// camera side) stay readable from every zoom level.
+// camera side) stay readable across screen sizes.
 export const outward = new Vector3().setFromSphericalCoords(1, Math.PI / 2 - elevation, azimuth);
 const right = new Vector3(outward.z, 0, -outward.x).normalize();
 const up = new Vector3().crossVectors(outward, right);
@@ -83,13 +83,6 @@ export function heroPose(aspect: number, out: Pose, time = 0) {
   return out;
 }
 
-export function followPose(player: Vector3, aspect: number, out: Pose) {
-  out.target.set(player.x, player.y + 0.7, player.z);
-  const dist = 18.5 * Math.pow(Math.max(1, 1.3 / aspect), 0.75);
-  out.pos.copy(out.target).addScaledVector(outward, dist);
-  return out;
-}
-
 // Poses for the walk-in: framed square on the door, then pushed through it.
 export function doorPoses(i: number) {
   const site = sites[i];
@@ -104,7 +97,6 @@ export function doorPoses(i: number) {
       normal: n,
       far: { pos: mid.clone().addScaledVector(n, 9.5).add(new Vector3(0, 1.4, 0)), target: mid.clone().add(new Vector3(0, -0.1, 0)) },
       near: { pos: mid.clone().addScaledVector(n, 3.2).add(new Vector3(0, -0.2, 0)), target: mid.clone().addScaledVector(n, -2).add(new Vector3(0, -0.4, 0)) },
-      out: { pos: mid.clone().addScaledVector(n, 7).add(new Vector3(0, 3.2, 0)), target: mid.clone().addScaledVector(n, -0.6) },
     };
   }
   return {
@@ -112,7 +104,6 @@ export function doorPoses(i: number) {
     normal: n,
     far: { pos: door.clone().addScaledVector(n, 7.2).add(new Vector3(0, 2.4, 0)), target: door.clone().add(new Vector3(0, 0.35, 0)) },
     near: { pos: door.clone().addScaledVector(n, 0.5).add(new Vector3(0, 0.04, 0)), target: door.clone().addScaledVector(n, -3) },
-    out: { pos: door.clone().addScaledVector(n, 7.6).add(new Vector3(0, 4.3, 0)), target: door.clone().addScaledVector(n, 1.4) },
   };
 }
 
@@ -129,24 +120,56 @@ export function placeSigns(
   height: number,
   player: Vector3,
   labels: (HTMLButtonElement | null)[],
+  hint: HTMLDivElement | null,
   hidden: boolean,
 ) {
   projected.copy(player).setY(player.y + 0.9).project(camera);
   const px = (projected.x * 0.5 + 0.5) * width,
     py = (-projected.y * 0.5 + 0.5) * height;
+  // Anchor the speech tail to the player, even at the edges of the viewport.
+  const w = hint?.offsetWidth ?? 0, h = hint?.offsetHeight ?? 0;
+  const center = px - w / 2;
+  const scale = height / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.distanceTo(player));
+  const above = py - scale * 0.62 - 10 - h;
+  const below = py + scale * 1.23 + 10;
+  // Find the usable horizontal interval on either side of the character.
+  let topLeft = 8, bottomLeft = 8, topRight = width - 8, bottomRight = width - 8;
   for (let i = 0; i < labels.length; i++) {
     const sign = labels[i];
     if (!sign) continue;
     projected.copy(roofs[i]).project(camera);
     const x = (projected.x * 0.5 + 0.5) * width,
-      y = (-projected.y * 0.5 + 0.5) * height - 6;
+      y = Math.max(sign.offsetHeight + 6, (-projected.y * 0.5 + 0.5) * height - 6);
     const half = sign.offsetWidth / 2;
     const overlapsPlayer =
       Math.abs(px - x) < half + 24 && py - y < sign.offsetHeight + 40 && py - y > -10;
     sign.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     sign.style.visibility =
-      hidden || projected.z > 1 || overlapsPlayer || x < half || x > width - half || y < sign.offsetHeight + 4 || y > height
+      hidden || projected.z > 1 || projected.y > 1 || overlapsPlayer || x < half || x > width - half || y > height
         ? "hidden"
         : "visible";
+    if (hint && sign.style.visibility === "visible") {
+      const top = y - sign.offsetHeight - 4;
+      if (top < above + h && y + 8 > above) {
+        if (x < px) topLeft = Math.max(topLeft, x + half + 4);
+        else topRight = Math.min(topRight, x - half - 4);
+      }
+      if (top < below + h && y + 8 > below) {
+        if (x < px) bottomLeft = Math.max(bottomLeft, x + half + 4);
+        else bottomRight = Math.min(bottomRight, x - half - 4);
+      }
+    }
+  }
+  if (hint) {
+    const topX = Math.max(topLeft, Math.min(topRight - w, center));
+    const bottomX = Math.max(bottomLeft, Math.min(bottomRight - w, center));
+    const topCost = above < 68 || topX + w > topRight ? Infinity : Math.abs(topX - center);
+    const bottomCost = below + h > height - 80 || bottomX + w > bottomRight ? Infinity : Math.abs(bottomX - center);
+    const flip = bottomCost < topCost;
+    const left = flip ? bottomX : topX;
+    hint.classList.toggle("below", flip);
+    hint.style.visibility = hidden || Math.min(topCost, bottomCost) > w * 0.65 ? "hidden" : "visible";
+    hint.style.setProperty("--tail", Math.round(px - left) + "px");
+    hint.style.transform = `translate(${Math.round(left)}px, ${Math.round(flip ? below : above)}px)`;
   }
 }

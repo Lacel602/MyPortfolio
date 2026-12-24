@@ -1,10 +1,10 @@
 import { shareUniforms } from "./fx";
 import { useMemo, useRef, type RefObject } from "react";
 import { useFrame } from "@react-three/fiber";
-import { GreaterDepth, Group, LatheGeometry, Mesh, MeshBasicMaterial, Path } from "three";
+import { GreaterDepth, Group, LatheGeometry, Path } from "three";
 import { contactMap } from "./village";
 
-export type SlimeMotion = { speed: number; jump: boolean; airborne: number };
+export type SlimeMotion = { speed: number };
 export type Activity = "warm" | "read" | "steer";
 
 // A round mochi dome with a flat base and a shallow, soft crown.
@@ -140,14 +140,14 @@ function spring(state: { x: number; v: number }, target: number, k: number, c: n
 
 export default function Slime({
   motion,
-  onLand,
+  onStep,
   rich,
   paused,
   activity,
   xray = true,
 }: {
   motion: RefObject<SlimeMotion>;
-  onLand: (strength: number) => void;
+  onStep?: (strength: number) => void;
   rich: boolean;
   paused: boolean;
   activity?: Activity;
@@ -155,14 +155,9 @@ export default function Slime({
 }) {
   const body = useRef<Group>(null!);
   const lean = useRef<Group>(null!);
-  const shadow = useRef<Mesh>(null!);
   const state = useRef({
     t: 0,
-    hopping: false,
-    phase: 0,
-    duration: 0.36,
-    height: 0.4,
-    big: false,
+    stride: 0,
     squash: { x: 1, v: 0 },
     tilt: { x: 0, v: 0 },
     wobble: 0,
@@ -184,47 +179,31 @@ export default function Slime({
     if (paused) return;
     const dt = Math.min(frameDt, 1 / 30);
     const s = state.current;
-    const m = motion.current;
     s.t += dt;
-    const speed = m.speed;
-    if (!s.hopping && (speed > 0.05 || m.jump)) {
-      s.big = m.jump;
-      m.jump = false;
-      s.hopping = true;
-      s.phase = 0;
-      s.duration = s.big ? 0.62 : 0.34 / (0.85 + 0.35 * speed);
-      s.height = s.big ? 1.15 : 0.3 + 0.14 * speed;
-      s.squash.v += s.big ? 7 : 3.2;
-    }
-    let y = 0,
-      vy = 0;
-    if (s.hopping) {
-      s.phase += dt / s.duration;
-      if (s.phase >= 1) {
-        s.hopping = false;
-        s.squash.v -= s.big ? 10 : 4.6;
-        s.wobble = Math.max(s.wobble, s.big ? 1 : 0.45);
-        onLand(s.big ? 1 : 0.35 + 0.35 * speed);
-      } else {
-        const p = s.phase;
-        y = s.height * 4 * p * (1 - p);
-        vy = (s.height * 4 * (1 - 2 * p)) / s.duration;
+    const speed = motion.current.speed;
+    // A grounded slide with a soft pulse as the body pushes forward.
+    if (speed > 0.15) {
+      if (s.stride <= 0) {
+        s.stride += 1;
+        s.wobble = 0.38;
+        onStep?.(speed);
       }
+      s.stride -= dt * (1.2 + speed * 1.6);
+    } else {
+      s.stride = 0;
     }
-    m.airborne = y;
-    const target = s.hopping ? 1 + Math.max(-0.14, Math.min(0.24, vy * 0.045)) : 1 + 0.035 * Math.sin(s.t * 2.6);
+    const target = 1 + Math.sin(s.t * 2.6) * 0.035 - Math.cos(s.stride * Math.PI * 2) * 0.1 * speed;
     spring(s.squash, target, 340, 10, dt);
     s.squash.x = Math.max(0.55, Math.min(1.45, s.squash.x));
     const sq = s.squash.x;
-    body.current.position.y = y;
     body.current.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-    spring(s.tilt, speed * 0.2 + (s.hopping ? vy * -0.01 : 0), 140, 9, dt);
+    spring(s.tilt, speed * 0.13, 140, 9, dt);
     lean.current.rotation.x = s.tilt.x;
     lean.current.rotation.z = 0;
     s.wobble *= Math.exp(-4.5 * dt);
     uniforms.uTime.value = s.t;
     uniforms.uWob.value = s.wobble;
-    // Blink, glance around while idle, open the mouth mid-air.
+    // Blink and glance around while idle.
     s.blink -= dt;
     const blink = Math.max(0, 1 - Math.abs(s.blink - 0.06) / 0.06);
     if (s.blink < 0) s.blink = 1.8 + Math.random() * 3.2;
@@ -237,31 +216,30 @@ export default function Slime({
     if (speed > 0.05 || activity) s.lookTarget = 0;
     s.look += (s.lookTarget - s.look) * (1 - Math.exp(-6 * dt));
     uniforms.uLook.value = s.look * 0.44;
-    uniforms.uSmile.value = Math.min(1, y * 3);
+    uniforms.uSmile.value = speed;
     if (activity === "warm") {
       lean.current.rotation.z = Math.sin(s.t * 1.1) * 0.06;
       lean.current.rotation.x = 0.04;
       body.current.scale.y *= 0.97 + 0.03 * Math.sin(s.t * 1.6);
     } else if (activity === "read") {
-      const line = (s.t * 0.45) % 1;
+      // Follow a line, then ease the gaze back for the next one.
+      const phase = (s.t / 2.25) % 1;
+      const line = 0.5 - 0.5 * Math.cos(Math.PI * (phase < 0.78 ? phase / 0.78 : (1 - phase) / 0.22));
       // Keep both eyes above the book as the head nods.
-      uniforms.uPitch.value = 0.34 - Math.max(0, Math.sin(s.t * 0.9)) * 0.04;
+      uniforms.uPitch.value = 0.29 - Math.sin(s.t * 0.9) * 0.02;
       uniforms.uLook.value = (line - 0.5) * 0.21;
-      lean.current.rotation.x = 0.1;
+      lean.current.rotation.x = 0.1 + Math.sin(s.t * 1.4) * 0.018;
     } else if (activity === "steer") {
       lean.current.rotation.z = Math.sin(s.t * 0.8) * 0.12;
       lean.current.rotation.x = -0.05 + Math.sin(s.t * 0.55) * 0.03;
       uniforms.uLook.value = Math.sin(s.t * 0.8) * 0.15;
       uniforms.uSmile.value = 1;
     }
-    const lift = Math.min(1, y / 1.2);
-    shadow.current.scale.setScalar(1 - 0.4 * lift);
-    (shadow.current.material as MeshBasicMaterial).opacity = 0.45 * (1 - 0.6 * lift);
   });
 
   return (
-    <group scale={0.8}>
-      <mesh ref={shadow} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+    <group scale={0.72}>
+      <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
         <planeGeometry args={[2.3, 2.2]} />
         <meshBasicMaterial color="#1c2b4d" transparent map={contactMap} opacity={0.45} depthWrite={false} />
       </mesh>

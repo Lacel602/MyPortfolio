@@ -1,11 +1,10 @@
+import { useLocale } from "./locale";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   asset,
   copy,
-  domains,
   links,
-  profile,
   projectYears,
   studyProjects,
   validLink,
@@ -57,6 +56,7 @@ export function Media({
 export const icons: Record<string, string> = {
   iOS: "M17.3 1.3c.1 1.35-.48 2.77-1.34 3.78-.87 1.01-2.2 1.79-3.56 1.68-.13-1.28.47-2.68 1.31-3.64.87-1 2.34-1.75 3.59-1.82ZM20.8 8.62a4.93 4.93 0 0 0-2.44 4.2c0 2.1 1.26 3.75 3.02 4.51-.42 1.26-1.03 2.36-1.9 3.55-1.01 1.39-1.98 2.36-3.43 2.32-1.35-.04-1.84-.86-3.54-.86-1.72 0-2.27.82-3.57.86-1.4.05-2.48-1.13-3.48-2.52C2.72 16.84 1.6 11.1 4.8 8.07a5.4 5.4 0 0 1 3.72-1.48c1.47 0 2.93.97 3.87.97.89 0 2.64-1.1 4.38-1.01a5.24 5.24 0 0 1 4.03 2.07Z",
   Android: "M3 2.7v18.6l9.35-9.3ZM4.1 1.8l10 5.45 2.05 1.12-2.88 2.77ZM4.1 22.2l12.05-6.57-2.88-2.77ZM14.2 12l3.12-3.02 3.65 2a1.15 1.15 0 0 1 0 2.04l-3.65 2Z",
+  village: "M2 11 9 4l7 7M4 9v11h10V9M8 20v-6h3v6M13 6l3-3 6 6m-2-2v11h-3",
   year: "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 3v4m10-4v4M3 10h18",
   platform: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 17h2",
   gameplay: "M7 6h10q3 0 4 5l1 5q0 4-3 2l-3-3H8l-3 3q-3 2-3-2l1-5q1-5 4-5Zm-1 5h4M8 9v4m7-1h.1M18 10h.1",
@@ -98,11 +98,12 @@ const stores = {
 
 /** Store link with its status: live, removed from sale (Not available) or awaiting review. */
 export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
+  const { t, vi } = useLocale();
   const store = entry.store;
   if (!store?.platform || !stores[store.platform])
     return big && import.meta.env.DEV ? (
       <p className="slot-note">
-        Store link pending: set <code>store</code> in content/projects/
+        {vi ? "Chưa có liên kết cửa hàng. Hãy thêm " : "Store link pending. Set "}<code>store</code> {vi ? "trong" : "in"} content/projects/
         {entry.slug}.json
       </p>
     ) : null;
@@ -112,9 +113,9 @@ export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
   const url = validLink(store.url) ? store.url : null;
   const badge =
     status === "removed" ? (
-      <span className="store-badge removed">Not available</span>
+      <span className="store-badge removed">{t("Not available")}</span>
     ) : status === "review" ? (
-      <span className="store-badge review">In review</span>
+      <span className="store-badge review">{t("In review")}</span>
     ) : null;
   if (!url)
     return status === "review" ? (
@@ -137,7 +138,7 @@ export function StoreLink({ entry, big }: { entry: Entry; big?: boolean }) {
         target="_blank"
         rel="noreferrer"
       >
-        {logo} {big ? cta : name} <span aria-hidden="true">↗</span>
+        {logo} {big ? t(cta) : name} <span aria-hidden="true">↗</span>
       </a>
       {badge}
     </span>
@@ -154,6 +155,7 @@ export function AppIcon({
   size?: "large" | "small" | "tiny";
   slot?: boolean;
 }) {
+  const { vi } = useLocale();
   const [failed, setFailed] = useState(false);
   const url = asset(entry.icon?.path);
   if (url && !failed)
@@ -161,7 +163,7 @@ export function AppIcon({
       <img
         className={"app-icon " + size}
         src={url}
-        alt={entry.icon?.alt || entry.title + " app icon"}
+        alt={entry.icon?.alt || (vi ? "Biểu tượng " + entry.title : entry.title + " app icon")}
         onError={() => setFailed(true)}
       />
     );
@@ -173,7 +175,7 @@ export function AppIcon({
     >
       {size === "large" ? (
         <>
-          icon<code>1:1</code>
+          {vi ? "Biểu tượng" : "icon"}<code>1:1</code>
         </>
       ) : (
         "1:1"
@@ -205,6 +207,7 @@ export function Cards({
   kind: string;
   room?: string;
 }) {
+  const { t, domains } = useLocale();
   const { search } = useLocation();
   const study = kind === "case-studies";
   return (
@@ -219,7 +222,7 @@ export function Cards({
           />
           <div className="record-body">
             {entry.status === "draft" && (
-              <p className="eyebrow">Draft preview</p>
+              <p className="eyebrow">{t("Draft preview")}</p>
             )}
             <p className="meta">
               {study && entry.order != null && (
@@ -244,7 +247,7 @@ export function Cards({
             </h3>
             {copy(entry.summary) && <p>{entry.summary}</p>}
             {kind === "projects" && !!entry.tags?.length && (
-              <ul className="chips small" aria-label="Skills">
+              <ul className="chips small" aria-label={t("Skills")}>
                 {entry.tags.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
@@ -272,6 +275,7 @@ export function Cards({
 }
 
 export function Bio() {
+  const { t, profile } = useLocale();
   const { award } = profile;
   return (
     <div className="bio">
@@ -283,7 +287,7 @@ export function Bio() {
       {validLink(award.url) && (
         <a className="award" href={award.url} target="_blank" rel="noreferrer">
           <span>{award.title}</span>
-          Play {award.game} ↗
+          {t("Play")} {award.game} ↗
         </a>
       )}
     </div>
@@ -291,6 +295,7 @@ export function Bio() {
 }
 
 export function Experience() {
+  const { profile } = useLocale();
   return (
     <ol>
       {profile.experience.map((job) => (
@@ -308,11 +313,12 @@ export function Experience() {
 }
 
 export function About() {
+  const { t } = useLocale();
   return (
     <div className="about-grid">
       <Bio />
       <div className="experience">
-        <h3>Work experience</h3>
+        <h3>{t("Work experience")}</h3>
         <Experience />
       </div>
     </div>
@@ -320,6 +326,7 @@ export function About() {
 }
 
 export function Contact() {
+  const { t, profile } = useLocale();
   const email = profile.email;
   const phone = profile.phone;
   const hasPhone = !!phone && /^0\d{9}$/.test(phone);
@@ -342,12 +349,12 @@ export function Contact() {
       )}
       {cv && (
         <a className="button secondary" href={cv} download>
-          Download CV <Icon name="download" />
+          {t("Download CV")} <Icon name="download" />
         </a>
       )}
       <ExternalLinks items={links} />
       {!hasEmail && !hasPhone && !cv && !hasLinks && (
-        <p className="muted">Contact details haven’t been published yet.</p>
+        <p className="muted">{t("Contact details haven’t been published yet.")}</p>
       )}
     </div>
   );
@@ -356,11 +363,12 @@ export function Contact() {
 export const emptyProjects = "Project write-ups haven’t been published yet.";
 export const emptyCases = "Case studies haven’t been published yet.";
 export function Missing() {
+  const { t } = useLocale();
   return (
     <main id="main" className="shell detail">
-      <h1>Page unavailable</h1>
+      <h1>{t("Page unavailable")}</h1>
       <Link className="text-link" to="/">
-        ← Return to Engineering Lab
+        {t("← Return to Engineering Lab")}
       </Link>
     </main>
   );

@@ -110,22 +110,17 @@ class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
 const frames = (n: number, then: () => void) =>
   n <= 0 ? then() : void requestAnimationFrame(() => frames(n - 1, then));
 
-// Puffs spread over the screen; each drifts in from beyond the nearest edge
-// and, when the clouds part, carries on outward.
-const puffs = Array.from({ length: 24 }, (_, i) => {
-  const col = i % 6,
-    row = Math.floor(i / 6);
-  const x = 2 + col * 19 + ((i * 37) % 9) - 4;
-  const y = 4 + row * 30 + ((i * 53) % 13) - 6;
-  return {
-    x,
-    y,
-    dx: (x - 50) * 1.5,
-    dy: (y - 50) * 1.3,
-    size: 30 + ((i * 29) % 24),
-    delay: (i * 23) % 170,
-  };
-});
+// Stagger the two banks so the silhouettes overlap as the gap closes.
+const puffs = [
+  { x: 16, y: 8, size: 65, delay: 0 },
+  { x: 79, y: 5, size: 78, delay: 45 },
+  { x: 35, y: 33, size: 62, delay: 90 },
+  { x: 91, y: 47, size: 72, delay: 60 },
+  { x: 7, y: 56, size: 60, delay: 30 },
+  { x: 62, y: 65, size: 72, delay: 110 },
+  { x: 21, y: 92, size: 76, delay: 65 },
+  { x: 87, y: 99, size: 64, delay: 10 },
+];
 
 function Clouds({ veil }: { veil: Veil }) {
   // Tint the bank by the village clock: pearly by day, peach at dusk, slate at night.
@@ -144,8 +139,8 @@ function Clouds({ veil }: { veil: Veil }) {
             {
               "--x": p.x + "%",
               "--y": p.y + "%",
-              "--dx": p.dx + "vw",
-              "--dy": p.dy + "vh",
+              "--dx": (p.x < 50 ? -1 : 1) * (p.size + 15) + "vmax",
+              "--dy": (p.y - 50) * 0.75 + "vh",
               "--s": p.size + "vmax",
               "--d": p.delay + "ms",
             } as CSSProperties

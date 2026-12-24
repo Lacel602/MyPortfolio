@@ -36,6 +36,7 @@ import {
   stream,
   trees,
   tufts,
+  well,
 } from "./village";
 import { Ocean, WaterFeatures } from "./Ocean";
 import Sky from "./Sky";
@@ -300,21 +301,39 @@ function Bushes({ player, moving }: { player: RefObject<Vector3>; moving: RefObj
   );
 }
 
-/* ------------------------------- Gulls ------------------------------ */
-export function buildGull() {
+/* ---------------------------- Mail pigeons ---------------------------- */
+export function buildPigeon(perched = false) {
   const body = new Builder();
-  const white = "#fffdf6", silver = "#c4d4e1", ink = "#283446";
-  body.ball([0, 0, 0], [0.135, 0.12, 0.32], white, undefined, [9, 6]);
-  body.ball([0, 0.052, -0.05], [0.132, 0.086, 0.265], silver, undefined, [8, 5]);
-  body.ball([0, 0.08, 0.26], [0.108, 0.112, 0.128], white, undefined, [9, 6]);
-  body.cyl([0, 0.068, 0.426], 0.014, 0.046, 0.155, "#ffac21", 6, [1.66, 0, 0]);
+  const white = "#fffbef", silver = "#a3b4cf", ink = "#394663";
+  body.ball([0, 0, 0], [0.16, 0.16, 0.27], "#dce6f1", [-0.27, 0, 0]);
+  body.ball([0, 0.09, 0.13], [0.145, 0.18, 0.14], "#477f88");
+  body.ball([0, 0.135, 0.15], [0.14, 0.135, 0.125], "#746391");
+  body.ball([0, 0.23, 0.17], [0.144, 0.143, 0.15], "#627494");
+  body.cone([0, 0.205, 0.338], 0.047, 0.112, "#ef9658", 7, [1.8, 0, 0]);
+  body.ball([0, 0.24, 0.31], [0.033, 0.024, 0.035], white);
   for (const side of [-1, 1]) {
-    body.ball([side * 0.088, 0.11, 0.316], [0.021, 0.023, 0.021], "#172437", undefined, [6, 4]);
-    body.ball([side * 0.06, 0.015, -0.34], [0.068, 0.022, 0.16], white, [0.12, -side * 0.36, 0], [6, 4]);
+    body.ball([side * 0.115, 0.25, 0.235], [0.035, 0.04, 0.04], "#ffbf5c");
+    body.ball([side * 0.129, 0.25, 0.243], [0.026, 0.03, 0.03], "#172437");
+    body.ball([side * 0.145, 0.265, 0.252], [0.009, 0.009, 0.009], white);
+    if (perched) {
+      body.ball([side * 0.115, 0.02, -0.08], [0.078, 0.124, 0.24], silver, [-0.3, 0, 0]);
+      for (const z of [-0.19, -0.125])
+        body.ball([side * 0.166, -0.01, z], [0.02, 0.094, 0.018], ink, [-0.5, 0, 0]);
+      body.cyl([side * 0.065, -0.175, 0], 0.014, 0.014, 0.115, "#e47a63", 6);
+      body.ball([side * 0.065, -0.222, 0.025], [0.037, 0.016, 0.073], "#e47a63");
+    }
   }
-  body.ball([0, 0.02, -0.36], [0.07, 0.024, 0.16], white, [0.12, 0, 0], [6, 4]);
+  for (const i of [-1, 0, 1])
+    body.ball([i * 0.055, -0.066, -0.3], [0.06, 0.026, 0.15], ink, [-0.1, -i * 0.22, 0]);
 
-  // One folded surface, mirrored at the shoulders. The dark primaries fan out past the wrist.
+  // Red strap and a sealed letter on the breast.
+  body.torus([0, 0.068, 0.11], 0.158, 0.02, "#c53535", Math.PI * 2, [Math.PI / 2, 0, 0]);
+  body.box([0, 0, 0.269], [0.23, 0.147, 0.026], white);
+  for (const side of [-1, 1])
+    body.box([side * 0.055, 0.039, 0.285], [0.13, 0.009, 0.006], "#b4844e", [0, 0, side * 0.55]);
+  body.cyl([0, 0.005, 0.293], 0.032, 0.032, 0.016, "#d7382f", 10, [Math.PI / 2, 0, 0]);
+
+  // Mirror the flight feathers at the shoulders.
   const wing = new Builder();
   const panel = (color: string, ...points: V3[]) => {
     const face = new BufferGeometry();
@@ -331,16 +350,16 @@ export function buildGull() {
   const edge: V3 = [0.58, 0.025, -0.17];
   panel(white, back, elbow, fringe, fringe, elbow, inner, fringe, inner, edge);
   const tips: V3[] = [
-    outer, [0.94, 0, -0.13], [0.81, 0, -0.12], [0.88, -0.02, -0.21],
+    outer, [0.79, 0, -0.11], [0.81, 0, -0.12], [0.75, -0.02, -0.21],
     [0.71, 0, -0.15], [0.76, -0.03, -0.22], edge,
   ];
   for (let i = 1; i < tips.length; i++) panel(ink, inner, tips[i - 1], tips[i]);
   return { body: body.finish()!, wing: wing.finish()! };
 }
 
-function Gulls() {
+function Pigeons() {
   const group = useRef<Group>(null!);
-  const { body, wing } = useMemo(buildGull, []);
+  const { body, wing } = useMemo(buildPigeon, []);
   const birds = useMemo(
     () => [
       { r: 15, h: 7.5, speed: 0.16, phase: 0 },
@@ -357,7 +376,7 @@ function Gulls() {
       bird.position.set(Math.sin(a) * b.r, b.h + Math.sin(t * 0.7 + i) * 0.4, Math.cos(a) * b.r);
       bird.rotation.set(0, a + (b.speed > 0 ? Math.PI / 2 : -Math.PI / 2), Math.sign(b.speed) * -0.25);
       const beat = Math.max(0, Math.sin(t * 1.6 + i * 2));
-      const flap = Math.sin(t * 7 + i * 2) * (0.06 + 0.48 * beat);
+      const flap = Math.sin(t * 15 + i * 2) * (0.06 + 0.48 * beat);
       bird.children[1].rotation.z = -flap;
       bird.children[2].rotation.z = flap;
     });
@@ -403,6 +422,9 @@ const fireflies = (() => {
   return out;
 })();
 const ffColors = ["#fff3a0", "#d9ff8a", "#ffe08a"];
+const wellMaterial = cutaway(new MeshStandardMaterial({
+  vertexColors: true, map: well.texture, roughness: 0.9, emissive: "#231812",
+}));
 const propsMaterial = cutaway(new MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }));
 const decorGlowMaterial = cutaway(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
 
@@ -624,6 +646,7 @@ export default function Village({
         <meshStandardMaterial vertexColors roughness={0.95} />
       </mesh>
       <WaterFeatures />
+      <mesh position={well.at} rotation={[0, well.yaw, 0]} geometry={well.geometry} material={wellMaterial} castShadow receiveShadow dispose={null} />
       <mesh geometry={decor.props} material={propsMaterial} castShadow receiveShadow dispose={null} />
       <mesh geometry={decor.foliage} material={foliageMaterial} castShadow receiveShadow dispose={null} />
       <mesh geometry={decor.glow} material={decorGlowMaterial} dispose={null} />
@@ -635,7 +658,7 @@ export default function Village({
       ))}
       <DoorLight doors={doors} />
       <NightLights />
-      <Gulls />
+      <Pigeons />
       <Smoke sources={smokeSources} />
       <Halos glows={villageGlows} boost={0.7} nightly />
       <Motes positions={fireflies} colors={ffColors} size={0.16} nightly />
